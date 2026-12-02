@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bell, Menu } from 'lucide-react';
+import { Bell, Menu, Search } from 'lucide-react';
 import { useUser, useAuth } from '@/lib/mock-auth';
 import { Button } from '@/components/ui/button';
 import { InitialsAvatar } from '@/components/ui/initials-avatar';
 import { useRouter } from 'next/navigation';
 import { notificationService } from '@/services/api';
+import { openCommandPalette } from '@/lib/command-search';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -68,28 +69,44 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-2 px-4 lg:px-6">
+    // Floating header (2026-12-02): the full-width glass bar is gone.
+    // The header is a transparent overlay pinned to the top of the
+    // content column — pointer-events pass through everywhere except
+    // on the controls themselves — and each control floats on its own
+    // as a thick-glass pill/circle (role switcher, bell, avatar, and
+    // the mobile menu button on the left). The page content scrolls
+    // in <main> below; AppLayout gives <main> extra top padding so
+    // nothing starts hidden underneath the floating cluster.
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-2 px-4 pt-4 lg:px-6 lg:pt-5">
       <button
         type="button"
         onClick={onMenuClick}
         aria-label="Open navigation"
-        className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 lg:hidden"
+        className="glass-thick pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-600 hover:text-neutral-900 lg:hidden"
       >
         <Menu className="h-5 w-5" />
       </button>
-      <div className="flex items-center">
-        <h2 className="text-base font-semibold tracking-tight text-neutral-900">
-          {/* Page titles live in the pages themselves, as before. */}
-        </h2>
-      </div>
 
-      {/* Role pill, bell and avatar: one row, all the same 36px height so
-        nothing sits higher or lower than its neighbours. */}
-      <div className="ml-auto flex items-center gap-2">
+      {/* Role pill, bell and avatar: one floating row, all the same 40px
+        height so nothing sits higher or lower than its neighbours. */}
+      <div className="ml-auto flex items-center gap-2.5">
+        {/* Spotlight search trigger (2026-12-02): same floating
+          glass as the bell and avatar; opens the command palette
+          (Cmd+K / Ctrl+K works too, from anywhere). */}
+        <button
+          type="button"
+          onClick={openCommandPalette}
+          aria-label="Search Mentorly (Command K)"
+          className="glass-thick pointer-events-auto flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-neutral-600 hover:text-neutral-900"
+        >
+          <Search className="h-4 w-4" />
+          <span className="hidden text-xs font-medium sm:inline">Search</span>
+          <kbd className="hidden rounded-md border border-neutral-900/10 bg-white/50 px-1.5 py-0.5 text-[10px] font-medium text-neutral-400 sm:inline">⌘K</kbd>
+        </button>
         {showRoleSwitcher && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="flex h-9 shrink-0 items-center gap-2 rounded-md border-neutral-300 text-neutral-900 hover:bg-neutral-100">
+              <Button variant="outline" size="sm" className="glass-thick pointer-events-auto flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-neutral-900">
                 <span className="text-xs font-semibold">Active Role: {user.role.replace('_', ' ')}</span>
               </Button>
             </DropdownMenuTrigger>
@@ -115,7 +132,7 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
             size="icon"
             onClick={() => router.push(notificationsHref)}
             aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
-            className="relative h-9 w-9 shrink-0 rounded-full text-neutral-500 hover:text-neutral-900"
+            className="glass-thick pointer-events-auto relative h-10 w-10 shrink-0 rounded-full text-neutral-600 hover:text-neutral-900"
           >
             <Bell className="h-5 w-5" />
             {unreadCount > 0 && (
@@ -128,13 +145,13 @@ export function Header({ onMenuClick }: { onMenuClick?: () => void }) {
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="relative h-9 w-9 shrink-0 rounded-full p-0" aria-label="Account menu">
+            <Button variant="ghost" className="glass-thick pointer-events-auto relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full p-0" aria-label="Account menu">
               {/* Initials only — no profile photo anywhere (see InitialsAvatar). */}
               <InitialsAvatar
                 firstName={user.firstName}
                 lastName={user.lastName}
                 email={user.email}
-                className="h-9 w-9 text-sm ring-1 ring-neutral-200"
+                className="h-8 w-8 text-xs"
               />
             </Button>
           </DropdownMenuTrigger>

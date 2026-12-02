@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { Target, Sliders, RefreshCw } from 'lucide-react';
+import { Target, Sliders } from 'lucide-react';
 import { useRoleGuard } from '@/lib/use-role-guard';
 import { SectionLanding } from '@/components/dashboard/section-landing';
 import { PageLoader } from '@/components/dashboard/page-primitives';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
 import { adminService } from '@/services/api';
 
 // Status polling, same pattern as OnboardingStatusPage: check once on
@@ -214,15 +214,7 @@ export default function AdminMatchingLanding() {
                 )}
                 <p>Refreshes automatically every minute.</p>
               </div>
-              <Button
-                onClick={() => checkEngine({ background: true })}
-                disabled={refreshing || loading}
-                variant="ghost"
-                className="h-8 px-2 text-sm font-medium text-neutral-900 hover:bg-neutral-100"
-              >
-                <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-                {refreshing ? 'Checking…' : 'Refresh'}
-              </Button>
+              <ThemedRefreshButton onClick={() => checkEngine({ background: true })} refreshing={refreshing} disabled={refreshing || loading} refreshingLabel="Checking…" />
             </div>
           </CardContent>
         </Card>

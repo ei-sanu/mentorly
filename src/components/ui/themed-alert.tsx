@@ -69,7 +69,7 @@ function DialogShell({
       <div
         ref={cardRef}
         tabIndex={-1}
-        className="relative w-full max-w-sm rounded-2xl border border-neutral-200 bg-white p-5 shadow-xl outline-none"
+        className="glass-thick relative w-full max-w-sm rounded-2xl p-5 outline-none"
       >
         {children}
       </div>
@@ -240,7 +240,7 @@ export function ThemedPrompt({
         onChange={(e) => setValue(e.target.value)}
         placeholder={placeholder}
         rows={3}
-        className="mt-4 w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-sm text-neutral-900 placeholder:text-neutral-400 outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/20"
+        className="mt-4 w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-sm text-neutral-900 placeholder:text-neutral-400 outline-none focus:border-coral focus:ring-2 focus:ring-coral/50"
       />
       <div className="mt-5 flex justify-end gap-2">
         <Button

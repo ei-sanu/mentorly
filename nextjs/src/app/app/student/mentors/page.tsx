@@ -3,8 +3,9 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
 import { Badge } from '@/components/ui/badge';
-import { Search, Filter, Star, CheckCircle2, RefreshCw } from 'lucide-react';
+import { Search, Filter, Star, CheckCircle2 } from 'lucide-react';
 import { mentorService, studentService } from '@/services/api';
 import { MentorMatch, MentorPublicProfile } from '@/types';
 import Link from 'next/link';
@@ -101,16 +102,7 @@ export default function MentorDiscovery() {
           <Button variant="outline" size="icon">
             <Filter className="h-4 w-4" />
           </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={handleRefresh}
-            disabled={loading || refreshing}
-            aria-label="Refresh recommendations"
-            title="Refresh recommendations"
-          >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
-          </Button>
+          <ThemedRefreshButton onClick={handleRefresh} refreshing={refreshing} disabled={loading || refreshing} iconOnly ariaLabel="Refresh recommendations" title="Refresh recommendations" />
         </div>
       </div>
 

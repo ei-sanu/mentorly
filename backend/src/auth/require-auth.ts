@@ -10,6 +10,15 @@ import { globalEventBus } from '../common/event-bus';
 const logger = new Logger('ClerkAuthGuard');
 const userModel = UserModel;
 
+/**
+ * (2026-12-01) The platform owner's email. It is used for exactly one
+ * thing: a provisioning-time bootstrap (see the !user branch in
+ * authenticate()) that makes the owner's FIRST account an ADMIN when
+ * no role was explicitly selected. It must never rewrite an existing
+ * account — see the Part 1 fix note in authenticate().
+ */
+const OWNER_ADMIN_EMAIL = 'someshranjanbiswal13678@gmail.com';
+
 let jwksClientInstance: jwksRsa.JwksClient | null = null;
 {
   const jwksUri = process.env.CLERK_JWKS_URL;
@@ -144,34 +153,9 @@ try {
     $or: [{ clerkUserId }, { email }]
   }).lean();
 
-  if (email === 'someshranjanbiswal13678@gmail.com') {
-    let activeRole = Role.ADMIN;
-    if (token.includes('_roleALUMNI_OFFICER')) {
-      activeRole = Role.ALUMNI_OFFICER;
-    } else if (token.includes('_rolePLACEMENT_OFFICER')) {
-      activeRole = Role.PLACEMENT_OFFICER;
-    } else if (token.includes('_roleADMIN')) {
-      activeRole = Role.ADMIN;
-    }
-
-    if (!user) {
-      const createdUser = new userModel({
-        clerkUserId,
-        email,
-        role: activeRole,
-        firstName,
-        lastName,
-        status: UserStatus.ACTIVE,
-        onboardingStatus: 'APPROVED',
-      });
-      const saved = await createdUser.save();
-      user = saved.toObject() as any;
-      globalEventBus.emit('dashboard_update', { type: 'USER_REGISTERED', targetRole: Role.ADMIN });
-    } else {
-      await userModel.updateOne({ _id: user._id }, { clerkUserId, role: activeRole, onboardingStatus: 'APPROVED' });
-      user = { ...user, clerkUserId, role: activeRole, onboardingStatus: 'APPROVED' };
-    }
-  } else if (!user) {
+  if (!user) {
+    // ── Provisioning — the ONLY place a brand-new user is created ──
+    //
     // No role signal at all (e.g. first-time OAuth sign-in, where the
     // user never chose a role) provisions as PENDING — "no role chosen
     // yet" — NEVER as a silent STUDENT. The onboarding role gate asks
@@ -197,6 +181,32 @@ try {
       initialRole = Role.PLACEMENT_OFFICER;
     }
 
+    // (2026-12-01, Part 1 fix) Owner bootstrap — SCOPED to this
+    // provisioning branch and to accounts that selected NO role.
+    //
+    // The bug this fixes: a hard-coded block for the owner's email ran
+    // on EVERY authenticated request and, for an existing account,
+    // rewrote `role` to ADMIN and `onboardingStatus` to APPROVED —
+    // silently undoing the role the owner had just chosen at
+    // onboarding (submitOnboarding stored STUDENT/MENTOR; the very
+    // next request overwrote it, so the account "registered as admin
+    // instead of the selected role"). The bootstrap is legitimate as
+    // a first-account convenience, so it is kept — but ONLY here:
+    //   · the account is brand-new (this !user branch), AND
+    //   · no role was explicitly selected (no Clerk unsafeMetadata
+    //     role and no mock-token _role marker — STUDENT included:
+    //     selecting Student at registration is an explicit choice
+    //     the bootstrap must never override).
+    // An explicitly selected role always wins; an existing account
+    // is never rewritten (see the else-if below).
+    const hasExplicitRoleSignal =
+      !!clerkRole ||
+      /_role(STUDENT|MENTOR|ADMIN|ALUMNI_OFFICER|PLACEMENT_OFFICER)/.test(token);
+    const isOwnerBootstrap = email === OWNER_ADMIN_EMAIL && !hasExplicitRoleSignal;
+    if (isOwnerBootstrap) {
+      initialRole = Role.ADMIN;
+    }
+
     // Save internal user in MongoDB
     const createdUser = new userModel({
       clerkUserId,
@@ -205,10 +215,19 @@ try {
       firstName,
       lastName,
       status: UserStatus.ACTIVE,
+      ...(isOwnerBootstrap ? { onboardingStatus: 'APPROVED' } : {}),
     });
     const saved = await createdUser.save();
     user = saved.toObject() as any;
     globalEventBus.emit('dashboard_update', { type: 'USER_REGISTERED', targetRole: initialRole });
+  } else if (email === OWNER_ADMIN_EMAIL && user.clerkUserId !== clerkUserId) {
+    // Existing owner account, signed in through a different Clerk
+    // identity than the one stored (e.g. mock login vs real Clerk):
+    // keep ONLY the stored Clerk id in sync. Role and
+    // onboardingStatus are NEVER rewritten for an existing account —
+    // that overwrite was the Part 1 bug.
+    await userModel.updateOne({ _id: user._id }, { clerkUserId });
+    user = { ...user, clerkUserId };
   }
 
   // Attach user to request context (convert _id to standard representation or string for convenience)
@@ -253,6 +272,21 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction) {
       // (a 401 would make the frontend bounce the user to /login as if
       // signed out; a 403 correctly says "signed in, finish onboarding").
       const user = (req as any).user;
+      // Ban enforcement (2026-12-01, admin user management) — runs
+      // AFTER authenticate() resolves, like the PENDING fence below,
+      // so the 403 is never rewritten into a 401 by authenticate's
+      // catch. A banned account is stopped on EVERY authenticated
+      // route, /me included: the person is signed in, but their
+      // account is suspended, and the frontend surfaces this message
+      // when the app tries to load their data. Banning deletes
+      // nothing; unbanning restores access exactly as it was.
+      if (user?.banned) {
+        return next(
+          new ForbiddenException(
+            'Your account has been suspended. Please contact the platform administrator for assistance.',
+          ),
+        );
+      }
       if (user?.role === Role.PENDING && !isOnboardingSafePath(req)) {
         return next(
           new ForbiddenException(

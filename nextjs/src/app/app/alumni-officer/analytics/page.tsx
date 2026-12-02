@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { BarChart3, RefreshCw, AlertCircle, Users, UserCheck, CheckCircle2, Activity } from 'lucide-react';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
+import { BarChart3, AlertCircle, Users, UserCheck, CheckCircle2, Activity } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, LineChart, Line, Legend } from 'recharts';
 import { alumniOfficerService } from '@/services/api';
 import { useRoleGuard } from '@/lib/use-role-guard';
@@ -43,9 +43,7 @@ export default function AlumniAnalyticsPage() {
         description="Engagement, verification, and mentorship health across the alumni network."
         icon={BarChart3}
         actions={
-          <Button variant="outline" onClick={load} size="sm" className="rounded-xl">
-            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-          </Button>
+          <ThemedRefreshButton onClick={load} refreshing={loading} />
         }
       />
 

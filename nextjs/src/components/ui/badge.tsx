@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 // — the label text carries the status, not colour — with soft tints kept
 // only for the semantic success / warning / destructive variants.
 const badgeVariants = cva(
-  "inline-flex items-center rounded-sm border px-3 py-1 text-xs font-semibold uppercase tracking-wider transition-colors focus:outline-none focus:ring-2 focus:ring-neutral-900/20 focus:ring-offset-2 focus:ring-offset-white",
+  "inline-flex items-center rounded-sm border px-3 py-1 text-xs font-semibold uppercase tracking-wider transition-colors focus:outline-none focus:ring-2 focus:ring-coral/50 focus:ring-offset-2 focus:ring-offset-white",
   {
     variants: {
       variant: {

@@ -93,7 +93,7 @@ function HeroIllustration() {
       >
         <defs>
           <pattern id="hero-dots" width="22" height="22" patternUnits="userSpaceOnUse">
-            <circle cx="2" cy="2" r="1.3" fill="#c9c9c9" />
+            <circle cx="2" cy="2" r="1.3" fill="#D8CFBB" />
           </pattern>
         </defs>
 
@@ -107,8 +107,8 @@ function HeroIllustration() {
         />
 
         {/* Dashed connectors between the cards */}
-        <path d="M 250 300 C 300 320, 320 320, 350 315" fill="none" stroke="#999999" strokeWidth="1.2" strokeDasharray="4 4" />
-        <path d="M 400 250 C 420 220, 430 200, 440 185" fill="none" stroke="#999999" strokeWidth="1.2" strokeDasharray="4 4" />
+        <path d="M 250 300 C 300 320, 320 320, 350 315" fill="none" stroke="#98917E" strokeWidth="1.2" strokeDasharray="4 4" />
+        <path d="M 400 250 C 420 220, 430 200, 440 185" fill="none" stroke="#98917E" strokeWidth="1.2" strokeDasharray="4 4" />
 
         {/* ── Video-call window ── */}
         <g transform="translate(140 55) rotate(-2 140 105)">
@@ -118,17 +118,17 @@ function HeroIllustration() {
           <circle cx="40" cy="17" r="4" fill="#ffffff" stroke="#111111" strokeWidth="1.2" />
           <circle cx="54" cy="17" r="4" fill="#ffffff" stroke="#111111" strokeWidth="1.2" />
           {/* Mentor tile */}
-          <rect x="16" y="46" width="122" height="112" rx="10" fill="#f5f5f5" stroke="#111111" strokeWidth="1.2" />
+          <rect x="16" y="46" width="122" height="112" rx="10" fill="#EFEAE0" stroke="#111111" strokeWidth="1.2" />
           <circle cx="77" cy="88" r="17" fill="#ffffff" stroke="#111111" strokeWidth="1.2" />
           <path d="M 55 132 C 55 116, 99 116, 99 132" fill="none" stroke="#111111" strokeWidth="1.2" />
-          <rect x="28" y="140" width="98" height="12" rx="6" fill="#e8e8e8" />
-          <text x="77" y="149" textAnchor="middle" fontSize="9" fill="#555555" fontFamily="Inter, sans-serif">Mentor</text>
+          <rect x="28" y="140" width="98" height="12" rx="6" fill="#E4DED2" />
+          <text x="77" y="149" textAnchor="middle" fontSize="9" fill="#5C5443" fontFamily="Inter, sans-serif">Mentor</text>
           {/* Student tile */}
-          <rect x="146" y="46" width="122" height="112" rx="10" fill="#f5f5f5" stroke="#111111" strokeWidth="1.2" />
+          <rect x="146" y="46" width="122" height="112" rx="10" fill="#EFEAE0" stroke="#111111" strokeWidth="1.2" />
           <circle cx="207" cy="88" r="17" fill="#ffffff" stroke="#111111" strokeWidth="1.2" />
           <path d="M 185 132 C 185 116, 229 116, 229 132" fill="none" stroke="#111111" strokeWidth="1.2" />
-          <rect x="158" y="140" width="98" height="12" rx="6" fill="#e8e8e8" />
-          <text x="207" y="149" textAnchor="middle" fontSize="9" fill="#555555" fontFamily="Inter, sans-serif">Student</text>
+          <rect x="158" y="140" width="98" height="12" rx="6" fill="#E4DED2" />
+          <text x="207" y="149" textAnchor="middle" fontSize="9" fill="#5C5443" fontFamily="Inter, sans-serif">Student</text>
           {/* Call controls */}
           <circle cx="118" cy="186" r="11" fill="#ffffff" stroke="#111111" strokeWidth="1.2" />
           <circle cx="140" cy="186" r="11" fill="#111111" />
@@ -140,7 +140,7 @@ function HeroIllustration() {
         <g transform="translate(52 288) rotate(3 75 55)">
           <rect x="0" y="0" width="150" height="112" rx="12" fill="#ffffff" stroke="#111111" strokeWidth="1.5" />
           <text x="16" y="24" fontSize="11" fontWeight="600" fill="#111111" fontFamily="Inter, sans-serif">Next session</text>
-          <text x="16" y="42" fontSize="10" fill="#6b6b6b" fontFamily="Inter, sans-serif">Tue · 4:00 PM</text>
+          <text x="16" y="42" fontSize="10" fill="#756B58" fontFamily="Inter, sans-serif">Tue · 4:00 PM</text>
           {[0, 1, 2, 3, 4, 5, 6].map((i) => (
             <rect key={i} x={16 + i * 18} y="56" width="12" height="12" rx="3" fill={i === 2 ? '#111111' : '#ffffff'} stroke="#111111" strokeWidth="1" />
           ))}
@@ -148,15 +148,15 @@ function HeroIllustration() {
             <rect key={i} x={16 + i * 18} y="74" width="12" height="12" rx="3" fill="#ffffff" stroke="#111111" strokeWidth="1" />
           ))}
           <path d="M 105 96 l 4 4 l 7 -8" fill="none" stroke="#111111" strokeWidth="1.5" />
-          <text x="16" y="101" fontSize="10" fill="#6b6b6b" fontFamily="Inter, sans-serif">Confirmed</text>
+          <text x="16" y="101" fontSize="10" fill="#756B58" fontFamily="Inter, sans-serif">Confirmed</text>
         </g>
 
         {/* ── Chat card ── */}
         <g transform="translate(356 268) rotate(-3 80 48)">
           <rect x="0" y="0" width="164" height="98" rx="12" fill="#ffffff" stroke="#111111" strokeWidth="1.5" />
-          <rect x="14" y="14" width="96" height="18" rx="9" fill="#f0f0f0" />
+          <rect x="14" y="14" width="96" height="18" rx="9" fill="#EFEAE0" />
           <rect x="54" y="40" width="96" height="18" rx="9" fill="#111111" />
-          <rect x="14" y="66" width="70" height="18" rx="9" fill="#f0f0f0" />
+          <rect x="14" y="66" width="70" height="18" rx="9" fill="#EFEAE0" />
         </g>
 
         {/* ── Goals checklist card ── */}
@@ -197,7 +197,7 @@ export function MentorlyHero({ onAuthClick }: { onAuthClick?: (tab: 'login' | 'r
           >
             Find a mentor who has walked your path.
           </h1>
-          <p className="mt-6 max-w-[520px] text-[17px] leading-[1.7] text-[#555555]">
+          <p className="mt-6 max-w-[520px] text-[17px] leading-[1.7] text-[#5C5443]">
             Alumni mentorship for students — real people, real experience, one conversation at a time.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
@@ -236,7 +236,7 @@ export function TrustStrip() {
       <div className="mx-auto max-w-[1200px] border-t border-[rgba(0,0,0,0.08)] pt-6">
         <ul className="flex flex-wrap items-center gap-x-10 gap-y-2">
           {TRUST_ITEMS.map((item) => (
-            <li key={item} className="text-[14px] font-medium text-[#6b6b6b]">
+            <li key={item} className="text-[14px] font-medium text-[#756B58]">
               {item}
             </li>
           ))}
@@ -255,7 +255,7 @@ export function ServicesSection() {
       >
         Mentorship that covers the whole journey.
       </h2>
-      <p className="mx-auto mt-4 max-w-[480px] text-[15px] leading-[1.7] text-[#6b6b6b]">
+      <p className="mx-auto mt-4 max-w-[480px] text-[15px] leading-[1.7] text-[#756B58]">
         From the first request to the last goal — everything in one place.
       </p>
       <div className="mx-auto mt-14 grid max-w-[1120px] grid-cols-1 gap-10 text-left sm:grid-cols-2 lg:grid-cols-4">
@@ -265,7 +265,7 @@ export function ServicesSection() {
             <>
               <Icon className="h-6 w-6 text-[#111111]" aria-hidden="true" />
               <h3 className="mt-4 text-[17px] font-medium text-[#111111]">{service.title}</h3>
-              <p className="mt-2 text-[14px] leading-[1.7] text-[#6b6b6b]">{service.body}</p>
+              <p className="mt-2 text-[14px] leading-[1.7] text-[#756B58]">{service.body}</p>
             </>
           );
           return (
@@ -273,7 +273,7 @@ export function ServicesSection() {
               {service.anchor ? (
                 <a
                   href={service.href}
-                  className="block rounded-2xl p-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black"
+                  className="block rounded-2xl p-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
                   onClick={(e) => {
                     e.preventDefault();
                     scrollToSection(service.href.slice(1));
@@ -282,7 +282,7 @@ export function ServicesSection() {
                   {inner}
                 </a>
               ) : (
-                <Link to={service.href} className="block rounded-2xl p-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-black">
+                <Link to={service.href} className="block rounded-2xl p-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral">
                   {inner}
                 </Link>
               )}
@@ -304,7 +304,7 @@ export function ClosingCTA() {
         >
           Tell us where you want to go.
         </h2>
-        <p className="mx-auto mt-4 max-w-[440px] text-[15px] leading-[1.7] text-[#6b6b6b]">
+        <p className="mx-auto mt-4 max-w-[440px] text-[15px] leading-[1.7] text-[#756B58]">
           Start with one mentor, one conversation, one next step.
         </p>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">

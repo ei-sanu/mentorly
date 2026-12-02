@@ -3,9 +3,15 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
 import { Badge } from '@/components/ui/badge';
-import { Sliders, RefreshCw, AlertCircle, Save, RotateCcw } from 'lucide-react';
-import { adminService } from '@/services/api';
+import { Sliders, AlertCircle, Save, RotateCcw } from 'lucide-react';
+import { adminService, chatbotService } from '@/services/api';
+import {
+  DEFAULT_TYPING_SPEED_WPM,
+  MAX_TYPING_SPEED_WPM,
+  MIN_TYPING_SPEED_WPM,
+} from '@/lib/typewriter';
 import { useRoleGuard } from '@/lib/use-role-guard';
 import { PageHeader, PageLoader } from '@/components/dashboard/page-primitives';
 
@@ -26,6 +32,148 @@ const LABELS: Record<string, string> = {
   targetRole: 'Target Role Match',
   availability: 'Availability Match',
 };
+
+// Mentorly AI typing speed (2026-12-02): how fast AI answers type
+// out — word by word — in the chat widget and the Cmd+K spotlight,
+// in words per minute. The saved value is read from GET
+// /chatbot/status (the read every client already makes), saved
+// through the admin-only PATCH /admin/chatbot/typing-speed, and
+// re-read from the server after saving so what shows is what is
+// stored. A failed read shows an honest error line, never a
+// guessed value.
+function TypingSpeedCard() {
+  const [wpm, setWpm] = useState<number>(DEFAULT_TYPING_SPEED_WPM);
+  const [savedWpm, setSavedWpm] = useState<number | null>(null);
+  const [loadingWpm, setLoadingWpm] = useState(true);
+  const [savingWpm, setSavingWpm] = useState(false);
+  const [wpmError, setWpmError] = useState<string | null>(null);
+  const [wpmSuccess, setWpmSuccess] = useState<string | null>(null);
+
+  const loadWpm = async () => {
+    try {
+      setLoadingWpm(true);
+      const status = await chatbotService.getStatus();
+      const value = (status as any)?.typingSpeedWpm;
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        setWpm(value);
+        setSavedWpm(value);
+        setWpmError(null);
+      } else {
+        setWpmError('Typing speed is unavailable — the backend may need a restart after deploy.');
+      }
+    } catch {
+      setWpmError('Typing speed could not be loaded. Please try again.');
+    } finally {
+      setLoadingWpm(false);
+    }
+  };
+
+  useEffect(() => {
+    loadWpm();
+  }, []);
+
+  const handleWpmChange = (value: string) => {
+    const n = parseInt(value, 10);
+    setWpm(isNaN(n) ? MIN_TYPING_SPEED_WPM : Math.max(MIN_TYPING_SPEED_WPM, Math.min(MAX_TYPING_SPEED_WPM, n)));
+    setWpmSuccess(null);
+  };
+
+  const handleWpmSave = async () => {
+    try {
+      setSavingWpm(true);
+      setWpmError(null);
+      setWpmSuccess(null);
+      await adminService.updateTypingSpeed(wpm);
+      // Server re-read: show what is actually stored now.
+      const status = await chatbotService.getStatus();
+      const value = (status as any)?.typingSpeedWpm;
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        setWpm(value);
+        setSavedWpm(value);
+        setWpmSuccess(`Saved — Mentorly AI now types at ${value} words per minute.`);
+      } else {
+        setSavedWpm(wpm);
+        setWpmSuccess('Saved.');
+      }
+      setTimeout(() => setWpmSuccess(null), 4000);
+    } catch (err: any) {
+      setWpmError(err.message || 'Failed to save typing speed.');
+    } finally {
+      setSavingWpm(false);
+    }
+  };
+
+  const wpmDirty = savedWpm !== null && wpm !== savedWpm;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Mentorly AI typing speed</CardTitle>
+        <CardDescription>
+          How fast Mentorly AI answers type out, in words per minute. Applies to the chat widget and the
+          ⌘K spotlight answers, for everyone, as soon as they next open either.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {loadingWpm ? (
+          <p className="text-sm text-lpu-text-secondary">Loading typing speed…</p>
+        ) : (
+          <>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium text-gray-700">Typing speed</label>
+                <Badge variant="outline" className="font-mono">{wpm} WPM</Badge>
+              </div>
+              <div className="flex items-center gap-3">
+                <input
+                  type="range"
+                  min={MIN_TYPING_SPEED_WPM}
+                  max={MAX_TYPING_SPEED_WPM}
+                  step={10}
+                  value={wpm}
+                  onChange={(e) => handleWpmChange(e.target.value)}
+                  className="flex-1 accent-neutral-900"
+                  aria-label="Typing speed in words per minute"
+                />
+                <input
+                  type="number"
+                  min={MIN_TYPING_SPEED_WPM}
+                  max={MAX_TYPING_SPEED_WPM}
+                  value={wpm}
+                  onChange={(e) => handleWpmChange(e.target.value)}
+                  className="w-20 h-9 px-3 rounded-lg border border-lpu-border text-sm focus:ring-2 focus:ring-neutral-900 focus:outline-none"
+                  aria-label="Typing speed value in words per minute"
+                />
+              </div>
+              <p className="text-xs text-lpu-text-secondary">
+                Between {MIN_TYPING_SPEED_WPM} and {MAX_TYPING_SPEED_WPM} words per minute. Around 200 feels
+                deliberate; the default {DEFAULT_TYPING_SPEED_WPM} is brisk; 1000+ is near-instant.
+              </p>
+            </div>
+            {wpmError && (
+              <p className="flex items-center gap-2 text-sm text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{wpmError}</span>
+              </p>
+            )}
+            {wpmSuccess && <p className="text-sm text-emerald-700">{wpmSuccess}</p>}
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                onClick={handleWpmSave}
+                disabled={!wpmDirty || savingWpm}
+                className="bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl"
+                size="sm"
+              >
+                <Save className="h-4 w-4 mr-2" />
+                {savingWpm ? 'Saving…' : 'Save typing speed'}
+              </Button>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function AdminMatchingConfigPage() {
   const { allowed } = useRoleGuard(['ADMIN']);
@@ -107,9 +255,7 @@ export default function AdminMatchingConfigPage() {
         icon={Sliders}
         actions={
           <>
-            <Button variant="outline" onClick={load} size="sm" className="rounded-xl">
-              <RefreshCw className="h-4 w-4 mr-2" /> Reload
-            </Button>
+            <ThemedRefreshButton onClick={load} refreshing={loading} label="Reload" />
             <Button onClick={handleSave} disabled={!dirty || saving} className="bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl" size="sm">
               <Save className="h-4 w-4 mr-2" />
               {saving ? 'Saving…' : 'Save Changes'}
@@ -229,6 +375,8 @@ export default function AdminMatchingConfigPage() {
             )}
           </CardContent>
         </Card>
+
+        <TypingSpeedCard />
         </>
       )}
     </div>

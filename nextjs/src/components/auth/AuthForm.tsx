@@ -15,7 +15,7 @@
  * - Tabs: Log In / Register. Register collects first/last name + role
  *   (STUDENT | MENTOR) and goes through Clerk email-code verification.
  * - Clerk email sign-in / sign-up + Google / GitHub OAuth via
- *   authenticateWithRedirect (redirectUrl /login → /onboarding).
+ *   authenticateWithRedirect (redirectUrl /login → /auth/continue).
  * - Mock login bypass for the test account (same address/password,
  *   same localStorage keys, same /app/admin/dashboard push).
  * - Validation messages and error surfacing (Clerk longMessage first).
@@ -81,6 +81,21 @@
  *   the onboarding role gate instead, which persists the choice the
  *   same way. No silent STUDENT default exists on any path.
  *
+ * POST-LOGIN ROUTING (2026-11-30):
+ * - Every completed sign-in (email login, sign-up verification,
+ *   password-reset completion) and every OAuth return now lands on
+ *   /auth/continue instead of /onboarding. That page fetches the
+ *   real backend state (GET /me, force-refreshed) and routes:
+ *   APPROVED → the role's dashboard, UNDER_REVIEW/SUBMITTED →
+ *   /onboarding/status, REJECTED/CHANGES_REQUESTED →
+ *   /onboarding/review, NOT_STARTED/PENDING → /onboarding, backend
+ *   unreachable → a retry banner there — never the onboarding form.
+ *   Previously every login rendered the onboarding page first and
+ *   relied on its gate to bounce, so users who had already finished
+ *   onboarding saw the onboarding page (in full whenever /me
+ *   failed) on every login. The mock test-account bypass below
+ *   still pushes straight to /app/admin/dashboard, unchanged.
+ *
  * PASSWORD RESET (2026-11-12):
  * - "Forgot password?" (login tab only) opens a reset view inside this
  *   same form. Primary path is MOBILE OTP via the Mentorly backend
@@ -107,7 +122,7 @@ import { CheckCircle2, Lock, Mail, ShieldAlert, X } from 'lucide-react';
 export type AuthTab = 'login' | 'register';
 
 const inputClass =
-  'h-11 w-full rounded-2xl border border-white/15 bg-white/10 px-4 text-[15px] text-white placeholder:text-white/40 outline-none transition-colors focus:border-white/40 focus:bg-white/[0.12]';
+  'h-11 w-full rounded-2xl border border-white/15 bg-white/10 px-4 text-[15px] text-white placeholder:text-white/40 outline-none transition-colors focus:border-coral focus:bg-white/[0.12]';
 const labelClass =
   'mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-white/50';
 const primaryBtnClass =
@@ -342,8 +357,8 @@ export default function AuthForm({ defaultTab = 'login' }: { defaultTab?: AuthTa
         // must not be asked, and new users meet the same gate.
         const oauthParams: any = {
           strategy: provider,
-          redirectUrl: `${window.location.origin}/onboarding`,
-          redirectUrlComplete: `${window.location.origin}/onboarding`,
+          redirectUrl: `${window.location.origin}/auth/continue`,
+          redirectUrlComplete: `${window.location.origin}/auth/continue`,
         };
         if (role) oauthParams.unsafeMetadata = { role };
         if (wClerk?.client?.signUp?.authenticateWithRedirect) {
@@ -357,18 +372,18 @@ export default function AuthForm({ defaultTab = 'login' }: { defaultTab?: AuthTa
         if (wClerk?.client?.signIn?.authenticateWithRedirect) {
           await wClerk.client.signIn.authenticateWithRedirect({
             strategy: provider,
-            redirectUrl: `${window.location.origin}/onboarding`,
-            redirectUrlComplete: `${window.location.origin}/onboarding`,
+            redirectUrl: `${window.location.origin}/auth/continue`,
+            redirectUrlComplete: `${window.location.origin}/auth/continue`,
           });
         } else if (signIn?.authenticateWithRedirect) {
           await signIn.authenticateWithRedirect({
             strategy: provider,
-            redirectUrl: `${window.location.origin}/onboarding`,
-            redirectUrlComplete: `${window.location.origin}/onboarding`,
+            redirectUrl: `${window.location.origin}/auth/continue`,
+            redirectUrlComplete: `${window.location.origin}/auth/continue`,
           });
         } else if (clerkObj?.redirectToSignIn) {
           // Fallback: Clerk's own redirect helper
-          clerkObj.redirectToSignIn({ redirectUrl: `${window.location.origin}/onboarding` });
+          clerkObj.redirectToSignIn({ redirectUrl: `${window.location.origin}/auth/continue` });
         } else {
           throw new Error('Google / GitHub sign-in is not available yet. Please refresh the page.');
         }
@@ -437,7 +452,11 @@ export default function AuthForm({ defaultTab = 'login' }: { defaultTab?: AuthTa
 
       if (result.status === 'complete') {
         await setSignInActive({ session: result.createdSessionId });
-        router.push('/onboarding');
+        // Route by real backend state (see the header note):
+        // /auth/continue sends a user who already finished
+        // onboarding straight to their dashboard — the
+        // onboarding page is never rendered for them.
+        router.push('/auth/continue');
       } else {
         setErrorMsg('Sign-in incomplete. Please verify your credentials.');
         setLoading(false);
@@ -584,7 +603,7 @@ export default function AuthForm({ defaultTab = 'login' }: { defaultTab?: AuthTa
         // Store user role in localstorage
         localStorage.setItem(`clerk_role_${result.createdUserId}`, role);
         await setSignUpActive({ session: result.createdSessionId });
-        router.push('/onboarding');
+        router.push('/auth/continue');
       } else {
         setErrorMsg('Verification failed. Try again.');
         setLoading(false);
@@ -812,7 +831,7 @@ export default function AuthForm({ defaultTab = 'login' }: { defaultTab?: AuthTa
         setResetInfo('Code verified. Choose a new password.');
       } else if (attempt.status === 'complete') {
         await setSignInActive({ session: attempt.createdSessionId });
-        router.push('/onboarding');
+        router.push('/auth/continue');
       } else {
         setResetMsg('Additional verification is required. Please try signing in another way.');
       }
@@ -855,7 +874,7 @@ export default function AuthForm({ defaultTab = 'login' }: { defaultTab?: AuthTa
       if (result.status === 'complete') {
         clearResetSecrets();
         await setSignInActive({ session: result.createdSessionId });
-        router.push('/onboarding');
+        router.push('/auth/continue');
       } else if (result.status === 'needs_second_factor') {
         setResetMsg(
           'Additional verification is required before the new password takes effect. Please complete sign-in verification.',

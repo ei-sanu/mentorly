@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Briefcase, RefreshCw, AlertCircle, Building2, MapPin, Calendar, PlusCircle, X, CheckCircle2 } from 'lucide-react';
+import { Briefcase, AlertCircle, Building2, MapPin, Calendar, PlusCircle, X, CheckCircle2 } from 'lucide-react';
 import { placementOfficerService } from '@/services/api';
 import { useRoleGuard } from '@/lib/use-role-guard';
 import { PageHeader, PageLoader, PageEmptyState } from '@/components/dashboard/page-primitives';
@@ -118,9 +119,7 @@ export default function PlacementActiveOpportunitiesPage() {
             <Button onClick={openCreate} size="sm" className="rounded-xl">
               <PlusCircle className="h-4 w-4 mr-2" /> Post Opportunity
             </Button>
-            <Button variant="outline" onClick={load} size="sm" className="rounded-xl">
-              <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-            </Button>
+            <ThemedRefreshButton onClick={load} refreshing={loading} />
           </>
         }
       />

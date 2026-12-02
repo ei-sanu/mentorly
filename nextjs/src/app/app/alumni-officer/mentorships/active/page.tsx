@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { CheckCircle, RefreshCw, AlertCircle, Users } from 'lucide-react';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
+import { CheckCircle, AlertCircle, Users } from 'lucide-react';
 import { adminService } from '@/services/api';
 import { useRoleGuard } from '@/lib/use-role-guard';
 import { PageHeader, PageLoader, PageEmptyState } from '@/components/dashboard/page-primitives';
@@ -40,9 +40,7 @@ export default function AlumniActiveMentorshipsPage() {
         description="Currently in-progress mentorships in the network."
         icon={CheckCircle}
         actions={
-          <Button variant="outline" onClick={load} size="sm" className="rounded-xl">
-            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-          </Button>
+          <ThemedRefreshButton onClick={load} refreshing={loading} />
         }
       />
 

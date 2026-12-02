@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, RefreshCw, AlertCircle, User, Briefcase, Clock } from 'lucide-react';
+import { Calendar, AlertCircle, User, Briefcase, Clock } from 'lucide-react';
 import { placementOfficerService } from '@/services/api';
 import { useRoleGuard } from '@/lib/use-role-guard';
 import { PageHeader, PageLoader, PageEmptyState } from '@/components/dashboard/page-primitives';
@@ -44,9 +44,7 @@ export default function PlacementInterviewsPage() {
         description="All interviews scheduled across the placement cycle."
         icon={Calendar}
         actions={
-          <Button variant="outline" onClick={load} size="sm" className="rounded-xl">
-            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-          </Button>
+          <ThemedRefreshButton onClick={load} refreshing={loading} />
         }
       />
 

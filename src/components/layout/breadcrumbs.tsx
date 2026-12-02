@@ -64,6 +64,11 @@ const SEGMENT_LABELS: Record<string, string> = {
   applications: 'Applications',
   upcoming: 'Upcoming',
   placements: 'Placements',
+  programmes: 'Programmes',
+  talks: 'Talks',
+  qa: 'Q&A Board',
+  roadmap: 'Roadmap',
+  host: 'Host a talk',
   interviews: 'Interviews',
   outcomes: 'Outcomes',
   readiness: 'Readiness',
@@ -79,6 +84,9 @@ const DYNAMIC_LABELS: Record<string, string> = {
   mentorships: 'Mentorship',
   messages: 'Conversation',
   users: 'User',
+  programmes: 'Programme',
+  talks: 'Talk',
+  qa: 'Question',
 };
 
 const DYNAMIC_FALLBACK = 'Details';
@@ -170,7 +178,7 @@ export function Breadcrumbs() {
   if (crumbs.length < 2) return null;
 
   return (
-    <nav aria-label="Breadcrumb" className="mb-4">
+    <nav aria-label="Breadcrumb" className="mb-4 lg:mb-6">
       <ol className="flex flex-wrap items-center gap-1.5 text-sm">
         {crumbs.map((crumb, i) => (
           <li key={crumb.href} className="flex items-center gap-1.5">

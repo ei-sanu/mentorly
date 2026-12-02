@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { CheckSquare, RefreshCw, AlertCircle, TrendingUp, Users, Target } from 'lucide-react';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
+import { CheckSquare, AlertCircle, TrendingUp, Users, Target } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { placementOfficerService } from '@/services/api';
 import { useRoleGuard } from '@/lib/use-role-guard';
@@ -57,9 +57,7 @@ export default function PlacementReadinessPage() {
         description="How prepared students are for the placement cycle."
         icon={CheckSquare}
         actions={
-          <Button variant="outline" onClick={load} size="sm" className="rounded-xl">
-            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-          </Button>
+          <ThemedRefreshButton onClick={load} refreshing={loading} />
         }
       />
 

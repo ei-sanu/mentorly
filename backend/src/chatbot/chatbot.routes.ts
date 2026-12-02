@@ -19,6 +19,21 @@ export const chatbotRouter = Router();
 // `data: {"done": true, "reply": ..., "sources": ..., "aiAvailable": ...}`
 // line. Validation, rate-limiting and context build run BEFORE any
 // headers are sent, so a 400/429 still returns as a normal JSON error.
+//
+// Profile actions (2026-11-30): when a message asks the chat to
+// change the user's own profile, the stream also carries
+// `data: {"action": {...}}` lines — status "applying" before the
+// update runs (the widget shows its "Updating your profile…"
+// loader), then the final outcome ("done" / "failed" / "clarify").
+// The done line then also carries the final `action`. The JSON
+// route carries the same final `action` on its reply object.
+//
+// Platform actions (2026-11-30, Slice 1): calendar-note, leave,
+// and availability actions ride the same contract. Their
+// "applying" events also carry a `label` — the action's own
+// loader text ("Adding your calendar note…", "Marking your
+// leave…") — which the widget shows instead of the
+// profile-specific line.
 
 chatbotRouter.get(
   '/chatbot/status',
@@ -65,9 +80,12 @@ chatbotRouter.post(
           Connection: 'keep-alive',
         });
       },
+      (action) => {
+        res.write(`data: ${JSON.stringify({ action })}\n\n`);
+      },
     );
     res.write(
-      `data: ${JSON.stringify({ done: true, reply: reply.reply, sources: reply.sources, aiAvailable: reply.aiAvailable })}\n\n`,
+      `data: ${JSON.stringify({ done: true, reply: reply.reply, sources: reply.sources, aiAvailable: reply.aiAvailable, action: reply.action })}\n\n`,
     );
     res.end();
   }),

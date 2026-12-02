@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { Users, RefreshCw, AlertCircle, Search, ChevronLeft, ChevronRight, Building2, Briefcase } from 'lucide-react';
+import { Users, AlertCircle, Search, ChevronLeft, ChevronRight, Building2, Briefcase } from 'lucide-react';
 import { alumniOfficerService } from '@/services/api';
 import { useRoleGuard } from '@/lib/use-role-guard';
 import { PageHeader, PageLoader, PageEmptyState } from '@/components/dashboard/page-primitives';
@@ -51,9 +52,7 @@ export default function AlumniDirectoryPage() {
         description="Search and view all registered alumni mentors across cohorts."
         icon={Users}
         actions={
-          <Button variant="outline" onClick={load} size="sm" className="rounded-xl">
-            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-          </Button>
+          <ThemedRefreshButton onClick={load} refreshing={loading} />
         }
       />
 

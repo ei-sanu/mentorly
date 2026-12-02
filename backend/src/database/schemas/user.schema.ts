@@ -55,6 +55,16 @@ export interface User {
   lastName: string;
   avatar?: string;
   lastLoginAt?: Date;
+  // (2026-12-01, admin user management) Ban state. `banned` is
+  // enforced in requireAuth: a banned account gets a 403 on every
+  // authenticated route. Banning never deletes data, and unbanning
+  // restores access exactly as it was. Existing documents have no
+  // `banned` field at all — undefined is falsy, so they are simply
+  // not banned; no migration is needed.
+  banned?: boolean;
+  banReason?: string;
+  bannedAt?: Date;
+  bannedBy?: string;
 }
 
 export const UserSchema = new Schema<User>({
@@ -87,6 +97,10 @@ export const UserSchema = new Schema<User>({
   lastName: { required: true, type: String },
   avatar: { type: String },
   lastLoginAt: { type: Date },
+  banned: { type: Boolean, default: false, index: true },
+  banReason: { type: String },
+  bannedAt: { type: Date },
+  bannedBy: { type: String },
 }, { timestamps: true });
 
 UserSchema.index({ role: 1, createdAt: -1 });

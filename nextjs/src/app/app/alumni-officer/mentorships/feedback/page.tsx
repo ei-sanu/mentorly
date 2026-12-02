@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { MessageSquare, RefreshCw, AlertCircle, Star } from 'lucide-react';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
+import { MessageSquare, AlertCircle, Star } from 'lucide-react';
 import { alumniOfficerService } from '@/services/api';
 import { useRoleGuard } from '@/lib/use-role-guard';
 import { PageHeader, PageLoader, PageEmptyState } from '@/components/dashboard/page-primitives';
@@ -40,9 +40,7 @@ export default function AlumniMentorshipFeedbackPage() {
         description="Platform-wide satisfaction signals from completed mentorships."
         icon={MessageSquare}
         actions={
-          <Button variant="outline" onClick={load} size="sm" className="rounded-xl">
-            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-          </Button>
+          <ThemedRefreshButton onClick={load} refreshing={loading} />
         }
       />
 

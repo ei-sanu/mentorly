@@ -40,7 +40,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-scroll-behavior="smooth">
       <body className="bg-lpu-bg text-lpu-text-primary antialiased">
         <MockAuthProvider>{children}</MockAuthProvider>
       </body>

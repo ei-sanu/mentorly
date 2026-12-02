@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
 import { Badge } from '@/components/ui/badge';
-import { CheckSquare, RefreshCw, AlertCircle, Users, TrendingUp } from 'lucide-react';
+import { CheckSquare, AlertCircle, Users, TrendingUp } from 'lucide-react';
 import { mentorService, mentorshipService } from '@/services/api';
 import { useRoleGuard } from '@/lib/use-role-guard';
 import { PageHeader, PageLoader, PageEmptyState } from '@/components/dashboard/page-primitives';
@@ -51,9 +51,7 @@ export default function MentorCapacityPage() {
         description="Track how many mentees you can take and your current load."
         icon={CheckSquare}
         actions={
-          <Button variant="outline" onClick={load} size="sm" className="rounded-xl">
-            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-          </Button>
+          <ThemedRefreshButton onClick={load} refreshing={loading} />
         }
       />
 

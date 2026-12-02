@@ -1,5 +1,6 @@
 import { NotFoundException, ForbiddenException, BadRequestException } from '../common/errors';
 import { ConversationModel, MessageModel, UserModel } from '../database/models';
+import { notificationsService } from '../notifications/notifications.service';
 import { Types } from 'mongoose';
 import { Conversation, ConversationDocument } from '../database/schemas/conversation.schema';
 import { Message, MessageDocument } from '../database/schemas/message.schema';
@@ -32,6 +33,23 @@ export const recentSends = new Map<string, RecentSend>();
 
 export function recentSendKey(conversationId: string, senderId: string, content: string): string {
   return `${conversationId}:${senderId}:${content}`;
+}
+
+/**
+ * (Chat notifications, 2026-11-30) The preview a NEW_MESSAGE
+ * notification carries: the message's opening words, never the whole
+ * body. Whitespace (including newlines) collapses to single spaces and
+ * anything past MESSAGE_PREVIEW_MAX characters is cut with an
+ * ellipsis, so a 2000-character message still produces a one-line
+ * bell entry. Exported so tests can pin the bound.
+ */
+export const MESSAGE_PREVIEW_MAX = 80;
+
+export function messagePreview(content: string): string {
+  const collapsed = String(content ?? '').trim().replace(/\s+/g, ' ');
+  return collapsed.length > MESSAGE_PREVIEW_MAX
+    ? `${collapsed.slice(0, MESSAGE_PREVIEW_MAX).trimEnd()}…`
+    : collapsed;
 }
 
 export class MessagingService {
@@ -227,7 +245,51 @@ export class MessagingService {
       }
     }
 
+    // (Chat notifications, 2026-11-30) The message is stored — tell
+    // the other participant(s). This is the ONE place a notification
+    // is created for a chat message: both send paths (the socket
+    // `send_message` handler and the REST POST) come through
+    // sendMessage, and every early exit above — not a participant,
+    // empty/over-long content, and the recent-send guard returning
+    // the already-stored row for a deduped re-send — leaves before
+    // this point, so a stored message notifies exactly once and a
+    // rejected or deduped send never does.
+    await this.notifyOtherParticipants(conversation, senderId, sent);
+
     return sent;
+  }
+
+  /**
+   * (Chat notifications, 2026-11-30) One NEW_MESSAGE notification per
+   * other participant (never the sender), through the same
+   * notificationsService every other platform notification uses — the
+   * type already has a link rule (the recipient's Messages page) and
+   * an icon in the notifications UI, and the actor/entity are passed
+   * explicitly so the row names the sender and points at this
+   * conversation. Best-effort throughout, the placement-apply
+   * pattern: a notification failure must never fail or delay the
+   * send — the message is already saved, and a failed send would
+   * make the client retry into the recent-send guard.
+   */
+  private async notifyOtherParticipants(conversation: any, senderId: string, sent: any): Promise<void> {
+    const recipients: string[] = ((conversation?.participants || []) as any[])
+      .map((p: any) => p.toString())
+      .filter((id: string) => id !== senderId);
+    for (const recipientId of recipients) {
+      try {
+        await notificationsService.create(
+          recipientId,
+          'NEW_MESSAGE',
+          'New message',
+          `${sent.senderName} sent you a message: "${messagePreview(sent.content)}"`,
+          { conversationId: sent.conversationId, messageId: sent.id },
+          { actorName: sent.senderName, entityType: 'message', entityId: sent.conversationId },
+        );
+      } catch {
+        // The message is saved; a missed notification must not turn
+        // a successful send into an error the sender retries.
+      }
+    }
   }
 }
 

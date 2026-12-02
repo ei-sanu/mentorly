@@ -7,9 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
-import { mentorshipService, messagingService } from '@/services/api';
+import { mentorshipService, messagingService, userService, sessionAiService, roadmapsService, type MentorshipFeedback, type SessionBrief, type SessionWrapUp, type SessionScorecard, type SkillRoadmap } from '@/services/api';
+import { useThemedDialogs } from '@/components/ui/themed-alert';
 import { Mentorship, Session, Goal } from '@/types';
-import { Calendar, Target, CheckCircle2, MessageSquare, Video, FileText, X, AlertCircle } from 'lucide-react';
+import { Calendar, Target, CheckCircle2, MessageSquare, Video, X, AlertCircle, Star, Trash2, Sparkles, ListChecks, Award } from 'lucide-react';
 
 // ─── Shared mentorship workspace (2026-11-20, workspace slice Item 1) ─────
 // One component for BOTH roles — the student page
@@ -75,6 +76,588 @@ function sessionStatusLabel(status: string): string {
   return SESSION_STATUS_LABEL[status] ?? status;
 }
 
+// ─── Goals + Feedback (Programme Slice 2, 2026-11-30) ────────────────
+// The workspace's last two placeholder surfaces, finished against the
+// backend that has served them all along: goals CRUD under
+// /mentorships/:id/goals + /goals/:id, feedback under
+// /mentorships/:id/feedback. Rules the UI mirrors from the real
+// contracts (never looser):
+// - CreateGoalDto requires title, description AND targetDate.
+// - Goal updates send only { progress } or { status } — completing a
+//   goal is { status: 'COMPLETED' } and the service stamps progress
+//   100 + completedAt itself; a progress save never flips the status.
+// - CreateFeedbackDto: rating is a required integer 1–5; comments and
+//   the role-specific scores are optional (students: usefulness,
+//   learningOutcome; mentors: preparedness, progressScore,
+//   engagement — each an integer 1–5 when given).
+// - One feedback per participant per mentorship: once the caller's
+//   own feedback is in the list read, the form is replaced by their
+//   submitted feedback — a duplicate can never be sent from here.
+
+const GOAL_STATUS_LABEL: Record<string, string> = {
+  NOT_STARTED: 'Not started',
+  IN_PROGRESS: 'In progress',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+};
+
+function goalStatusLabel(status: string): string {
+  return GOAL_STATUS_LABEL[status] ?? status;
+}
+
+// Who submitted a feedback row: the service maps the populated
+// submitter to `submitter` (with `id`); fall back to the raw
+// submitterId (string or populated object) so older shapes still work.
+function feedbackSubmitterId(f: MentorshipFeedback): string {
+  if (f.submitter?.id) return String(f.submitter.id);
+  const raw: any = f.submitterId as any;
+  if (typeof raw === 'string') return raw;
+  if (raw && typeof raw === 'object') return String(raw.id || raw._id || '');
+  return '';
+}
+
+function feedbackSubmitterName(f: MentorshipFeedback): string {
+  const first = f.submitter?.firstName || '';
+  const last = f.submitter?.lastName || '';
+  return [first, last].filter(Boolean).join(' ').trim();
+}
+
+// Read-only star row for a submitted rating (1–5 filled stars).
+function RatingStars({ rating }: { rating: number }) {
+  return (
+    <span className="inline-flex items-center gap-0.5" aria-label={`Rated ${rating} out of 5`}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Star
+          key={n}
+          className={n <= rating ? 'h-4 w-4 fill-amber-400 text-amber-400' : 'h-4 w-4 text-neutral-300'}
+        />
+      ))}
+    </span>
+  );
+}
+
+// The optional 1–5 scores a feedback row actually carries — rendered
+// only when present, never padded with invented values.
+const FEEDBACK_SCORE_LABELS: Array<{ key: 'usefulness' | 'preparedness' | 'progressScore' | 'engagement'; label: string }> = [
+  { key: 'usefulness', label: 'Usefulness' },
+  { key: 'preparedness', label: 'Preparedness' },
+  { key: 'progressScore', label: 'Progress' },
+  { key: 'engagement', label: 'Engagement' },
+];
+
+// One submitted feedback row (Slice 2): who wrote it, their real
+// rating, their own words, and only the optional scores they
+// actually gave — nothing is padded or invented.
+function FeedbackCard({ feedback, authorLabel }: { feedback: MentorshipFeedback; authorLabel: string }) {
+  const scores = FEEDBACK_SCORE_LABELS.filter(({ key }) => typeof feedback[key] === 'number');
+  return (
+    <Card>
+      <CardContent className="p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-semibold text-sm">{authorLabel}</p>
+          <RatingStars rating={feedback.rating} />
+        </div>
+        {feedback.comments && (
+          <p className="text-sm text-lpu-text-secondary">{feedback.comments}</p>
+        )}
+        {scores.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {scores.map(({ key, label }) => (
+              <Badge key={key} variant="secondary" className="bg-blue-50 text-neutral-900">
+                {label}: {feedback[key]}/5
+              </Badge>
+            ))}
+          </div>
+        )}
+        {feedback.learningOutcome && (
+          <p className="text-sm text-lpu-text-secondary">
+            <span className="font-medium text-neutral-900">Learning outcome:</span> {feedback.learningOutcome}
+          </p>
+        )}
+        {feedback.createdAt && (
+          <p className="text-xs text-lpu-text-muted">
+            {new Date(feedback.createdAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// One goal row in the Goals tab (Slice 2): real status, target date,
+// and the three writes the backend supports — a progress save
+// ({ progress } only), mark complete ({ status: 'COMPLETED' }), and
+// delete (the parent confirms first, themed). The slider edits a
+// local draft; nothing is written until "Save progress" is pressed,
+// and the parent re-reads the list from the server after every write.
+function GoalCard({
+  goal,
+  busy,
+  onSaveProgress,
+  onComplete,
+  onDelete,
+}: {
+  goal: Goal;
+  busy: boolean;
+  onSaveProgress: (goal: Goal, progress: number) => void;
+  onComplete: (goal: Goal) => void;
+  onDelete: (goal: Goal) => void;
+}) {
+  const [draft, setDraft] = useState(goal.progress);
+  useEffect(() => {
+    setDraft(goal.progress);
+  }, [goal.progress]);
+  const completed = goal.status === 'COMPLETED';
+  const dirty = draft !== goal.progress;
+  return (
+    <Card>
+      <CardContent className="p-4 space-y-4">
+        <div className="flex justify-between items-start gap-3">
+          <div className="min-w-0">
+            <p className="font-semibold">{goal.title}</p>
+            <p className="text-sm text-lpu-text-secondary mt-1">{goal.description}</p>
+            <p className="text-xs text-lpu-text-muted mt-2">
+              Target date: {new Date(goal.targetDate).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}
+            </p>
+          </div>
+          {completed ? (
+            <Badge variant="success" className="bg-emerald-50 text-emerald-700 shrink-0"><CheckCircle2 className="w-3 h-3 mr-1" /> Done</Badge>
+          ) : (
+            <Badge variant="secondary" className="bg-blue-50 text-neutral-900 shrink-0">{goalStatusLabel(goal.status)}</Badge>
+          )}
+        </div>
+        <div className="space-y-1.5">
+          <div className="flex justify-between text-xs text-lpu-text-muted">
+            <span>Progress</span>
+            <span>{draft}%</span>
+          </div>
+          <Progress value={draft} className="h-2" />
+          {!completed && (
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={draft}
+              disabled={busy}
+              onChange={(e) => setDraft(Number(e.target.value))}
+              aria-label={`Progress for ${goal.title}`}
+              className="w-full accent-neutral-900"
+            />
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {!completed && dirty && (
+            <Button size="sm" onClick={() => onSaveProgress(goal, draft)} disabled={busy}>
+              {busy ? 'Saving…' : 'Save progress'}
+            </Button>
+          )}
+          {!completed && (
+            <Button size="sm" variant="outline" onClick={() => onComplete(goal)} disabled={busy}>
+              Mark complete
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onDelete(goal)}
+            disabled={busy}
+            className="text-red-600 hover:text-red-700"
+          >
+            <Trash2 className="w-3.5 h-3.5 mr-1" /> Delete
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+// ─── Session AI (Programme Slice 7, 2026-11-30) ─────────────────────
+// Brief / wrap-up / scorecard tools for ONE session, inside the
+// workspace Sessions tab. Everything renders from server reads
+// (GET /sessions/:id/brief | /wrapup | /scorecard) and re-reads
+// after every write — there is no local-only state. The honest
+// states are part of the design: no brief generated yet, the
+// wrap-up locked until the session has actually ended, an
+// engine-down answer shown as information (amber, not a crash),
+// the scorecard form only for the mentor, and confirm-as-goals
+// only for the student (the goals are the student's).
+
+const SCORECARD_FIELDS = [
+  { key: 'communication', label: 'Communication' },
+  { key: 'problemSolving', label: 'Problem-solving' },
+  { key: 'technicalDepth', label: 'Technical depth' },
+  { key: 'confidence', label: 'Confidence' },
+] as const;
+
+type ScorecardKey = (typeof SCORECARD_FIELDS)[number]['key'];
+
+const PANEL_INPUT_CLS =
+  'mt-1.5 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm text-neutral-900 placeholder:text-neutral-400 outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/20';
+
+function SessionAiPanel({ session, isMentor }: { session: Session; isMentor: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [brief, setBrief] = useState<SessionBrief | null>(null);
+  const [wrapUp, setWrapUp] = useState<SessionWrapUp | null>(null);
+  const [scorecard, setScorecard] = useState<SessionScorecard | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [covered, setCovered] = useState('');
+  const [actionItems, setActionItems] = useState('');
+  const [confirmDate, setConfirmDate] = useState('');
+  const [scores, setScores] = useState<Record<ScorecardKey, number>>({
+    communication: 0,
+    problemSolving: 0,
+    technicalDepth: 0,
+    confidence: 0,
+  });
+  const [scoreComment, setScoreComment] = useState('');
+
+  const ended = new Date(session.endTime).getTime() <= Date.now();
+  const cancelled = session.status === 'CANCELLED';
+
+  async function loadAll() {
+    const [b, w, sc] = await Promise.all([
+      sessionAiService.getBrief(session.id).catch(() => null),
+      sessionAiService.getWrapUp(session.id).catch(() => null),
+      sessionAiService.getScorecard(session.id).catch(() => null),
+    ]);
+    setBrief(b);
+    setWrapUp(w);
+    if (w) {
+      setCovered(w.coveredText || '');
+      setActionItems(w.actionItemsText || '');
+    }
+    setScorecard(sc);
+    if (sc) {
+      setScores({
+        communication: sc.communication,
+        problemSolving: sc.problemSolving,
+        technicalDepth: sc.technicalDepth,
+        confidence: sc.confidence,
+      });
+      setScoreComment(sc.comment || '');
+    }
+    setLoaded(true);
+  }
+
+  useEffect(() => {
+    if (open && !loaded) {
+      loadAll().catch(() => setLoaded(true));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, loaded]);
+
+  async function run(key: string, fn: () => Promise<void>) {
+    setBusy(key);
+    setInfo(null);
+    try {
+      await fn();
+    } catch (err: any) {
+      setInfo(err?.message || 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const handleGenerateBrief = () =>
+    run('brief', async () => {
+      const b = await sessionAiService.generateBrief(session.id);
+      setBrief(b);
+    });
+
+  const handleSaveWrapUp = () =>
+    run('wrapup-save', async () => {
+      if (!covered.trim() || !actionItems.trim()) {
+        setInfo('Write both what was covered and the action items first.');
+        return;
+      }
+      const w = await sessionAiService.saveWrapUp(session.id, {
+        covered: covered.trim(),
+        actionItems: actionItems.trim(),
+      });
+      setWrapUp(w);
+    });
+
+  const handleOrganise = () =>
+    run('wrapup-organise', async () => {
+      const w = await sessionAiService.organiseWrapUp(session.id);
+      setWrapUp(w);
+    });
+
+  const handleConfirm = () =>
+    run('wrapup-confirm', async () => {
+      if (!confirmDate) {
+        setInfo('Choose a target date for the goals first.');
+        return;
+      }
+      const w = await sessionAiService.confirmWrapUp(session.id, { targetDate: confirmDate });
+      setWrapUp(w);
+    });
+
+  const handleSaveScorecard = () =>
+    run('scorecard-save', async () => {
+      if (SCORECARD_FIELDS.some((f) => !scores[f.key])) {
+        setInfo('Score all four categories (1 to 5) first.');
+        return;
+      }
+      const sc = await sessionAiService.saveScorecard(session.id, {
+        ...scores,
+        comment: scoreComment.trim() || undefined,
+      });
+      setScorecard(sc);
+    });
+
+  const myBriefText = brief ? (isMentor ? brief.mentorBrief : brief.studentBrief) : '';
+
+  return (
+    <div className="border-t border-neutral-100 px-4 py-3">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-900 underline underline-offset-2"
+        aria-expanded={open}
+      >
+        <Sparkles className="h-3.5 w-3.5" />
+        {open ? 'Hide session tools' : 'Session tools — brief, wrap-up, scorecard'}
+      </button>
+
+      {open && !loaded && <p className="mt-3 text-sm text-lpu-text-muted">Loading…</p>}
+
+      {open && loaded && (
+        <div className="mt-3 space-y-5">
+          {info && (
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" role="status">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{info}</span>
+            </div>
+          )}
+
+          {/* ── Brief ── */}
+          <div>
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-neutral-900">
+              <Sparkles className="h-4 w-4" /> Session brief
+            </p>
+            {cancelled ? (
+              <p className="mt-1.5 text-sm text-lpu-text-muted">This session was cancelled, so it has no brief.</p>
+            ) : brief ? (
+              <div className="mt-2 space-y-2">
+                <p className="whitespace-pre-wrap rounded-xl bg-neutral-50 border border-neutral-100 px-4 py-3 text-sm text-neutral-800">{myBriefText}</p>
+                <p className="text-xs text-lpu-text-muted">
+                  Prepared by Mentorly AI on{' '}
+                  {new Date(brief.generatedAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}{' '}
+                  from this mentorship&apos;s real goals, sessions, and profiles.
+                </p>
+                <Button size="sm" variant="outline" onClick={handleGenerateBrief} disabled={busy === 'brief'}>
+                  {busy === 'brief' ? 'Preparing…' : 'Regenerate brief'}
+                </Button>
+              </div>
+            ) : (
+              <div className="mt-1.5 space-y-2">
+                <p className="text-sm text-lpu-text-muted">
+                  No brief yet. Mentorly AI can prepare one from this mentorship&apos;s real goals, past sessions, and{' '}
+                  {isMentor ? 'your student’s target role, skills, and latest feedback' : 'your mentor’s expertise'}.
+                </p>
+                <Button size="sm" onClick={handleGenerateBrief} disabled={busy === 'brief'}>
+                  {busy === 'brief' ? 'Preparing…' : 'Generate brief'}
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* ── Wrap-up ── */}
+          <div>
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-neutral-900">
+              <ListChecks className="h-4 w-4" /> Post-session wrap-up
+            </p>
+            {cancelled ? (
+              <p className="mt-1.5 text-sm text-lpu-text-muted">This session was cancelled, so it has no wrap-up.</p>
+            ) : !ended && !wrapUp ? (
+              <p className="mt-1.5 text-sm text-lpu-text-muted">
+                The wrap-up opens once this session has ended — that&apos;s where you&apos;ll write what was covered and the action items.
+              </p>
+            ) : (
+              <div className="mt-2 space-y-3">
+                <div>
+                  <label className="block text-sm font-medium text-neutral-900" htmlFor={`wrapup-covered-${session.id}`}>
+                    What was covered
+                  </label>
+                  <textarea
+                    id={`wrapup-covered-${session.id}`}
+                    value={covered}
+                    onChange={(e) => setCovered(e.target.value)}
+                    rows={3}
+                    maxLength={3000}
+                    placeholder="What did you work through in this session?"
+                    className={`${PANEL_INPUT_CLS} py-2`}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-neutral-900" htmlFor={`wrapup-items-${session.id}`}>
+                    Action items
+                  </label>
+                  <textarea
+                    id={`wrapup-items-${session.id}`}
+                    value={actionItems}
+                    onChange={(e) => setActionItems(e.target.value)}
+                    rows={3}
+                    maxLength={3000}
+                    placeholder="One action item per line — what happens next, and who owns it?"
+                    className={`${PANEL_INPUT_CLS} py-2`}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" onClick={handleSaveWrapUp} disabled={busy === 'wrapup-save'}>
+                    {busy === 'wrapup-save' ? 'Saving…' : wrapUp ? 'Save wrap-up changes' : 'Save wrap-up'}
+                  </Button>
+                  {wrapUp && !wrapUp.confirmedAt && (
+                    <Button size="sm" variant="outline" onClick={handleOrganise} disabled={busy === 'wrapup-organise'}>
+                      {busy === 'wrapup-organise'
+                        ? 'Organising…'
+                        : wrapUp.summary
+                          ? 'Re-organise with Mentorly AI'
+                          : 'Organise with Mentorly AI'}
+                    </Button>
+                  )}
+                </div>
+
+                {wrapUp?.summary && (
+                  <div className="space-y-2 rounded-xl bg-neutral-50 border border-neutral-100 px-4 py-3">
+                    <p className="text-sm font-medium text-neutral-900">Summary</p>
+                    <p className="whitespace-pre-wrap text-sm text-neutral-800">{wrapUp.summary}</p>
+                    {wrapUp.proposedItems.length > 0 && (
+                      <>
+                        <p className="text-sm font-medium text-neutral-900">Proposed action items</p>
+                        <ul className="list-disc space-y-1 pl-5 text-sm text-neutral-800">
+                          {wrapUp.proposedItems.map((item, i) => (
+                            <li key={i}>
+                              <span className="font-medium">{item.title}</span> — {item.description}
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                    {wrapUp.confirmedAt ? (
+                      <p className="flex items-center gap-1.5 text-sm text-emerald-700">
+                        <CheckCircle2 className="h-4 w-4" />
+                        Confirmed as goals on{' '}
+                        {new Date(wrapUp.confirmedAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}{' '}
+                        — {wrapUp.confirmedGoalIds.length} {wrapUp.confirmedGoalIds.length === 1 ? 'goal' : 'goals'} created in this
+                        mentorship.
+                      </p>
+                    ) : !isMentor ? (
+                      <div className="flex flex-wrap items-end gap-2 pt-1">
+                        <div>
+                          <label className="block text-sm font-medium text-neutral-900" htmlFor={`wrapup-date-${session.id}`}>
+                            Target date for these goals
+                          </label>
+                          <input
+                            id={`wrapup-date-${session.id}`}
+                            type="date"
+                            value={confirmDate}
+                            onChange={(e) => setConfirmDate(e.target.value)}
+                            className={`${PANEL_INPUT_CLS} h-10`}
+                          />
+                        </div>
+                        <Button size="sm" onClick={handleConfirm} disabled={busy === 'wrapup-confirm'}>
+                          {busy === 'wrapup-confirm' ? 'Creating goals…' : 'Confirm as goals'}
+                        </Button>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-lpu-text-muted">
+                        These become goals only when your student reviews and confirms them — the goals are theirs.
+                      </p>
+                    )}
+                  </div>
+                )}
+                {wrapUp && !wrapUp.summary && (
+                  <p className="text-sm text-lpu-text-muted">
+                    No summary yet — “Organise with Mentorly AI” turns the wrap-up above into a summary and proposed action items.
+                    Nothing becomes a goal until {isMentor ? 'your student confirms it' : 'you confirm it'}.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* ── Scorecard ── */}
+          <div>
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-neutral-900">
+              <Award className="h-4 w-4" /> Mock-interview scorecard
+            </p>
+            {cancelled ? (
+              <p className="mt-1.5 text-sm text-lpu-text-muted">This session was cancelled, so it has no scorecard.</p>
+            ) : isMentor ? (
+              <div className="mt-2 space-y-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {SCORECARD_FIELDS.map((f) => (
+                    <div key={f.key}>
+                      <label className="block text-sm font-medium text-neutral-900" htmlFor={`score-${session.id}-${f.key}`}>
+                        {f.label}
+                      </label>
+                      <select
+                        id={`score-${session.id}-${f.key}`}
+                        value={scores[f.key] || ''}
+                        onChange={(e) =>
+                          setScores((prev) => ({ ...prev, [f.key]: Number(e.target.value) || 0 }))
+                        }
+                        className={`${PANEL_INPUT_CLS} h-10`}
+                      >
+                        <option value="">Not scored</option>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <option key={n} value={n}>
+                            {n} / 5
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ))}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-neutral-900" htmlFor={`score-comment-${session.id}`}>
+                    Comment <span className="font-normal text-neutral-400">(optional)</span>
+                  </label>
+                  <textarea
+                    id={`score-comment-${session.id}`}
+                    value={scoreComment}
+                    onChange={(e) => setScoreComment(e.target.value)}
+                    rows={2}
+                    maxLength={1000}
+                    placeholder="What stood out? What should they practise next?"
+                    className={`${PANEL_INPUT_CLS} py-2`}
+                  />
+                </div>
+                <Button size="sm" onClick={handleSaveScorecard} disabled={busy === 'scorecard-save'}>
+                  {busy === 'scorecard-save' ? 'Saving…' : scorecard ? 'Update scorecard' : 'Save scorecard'}
+                </Button>
+                <p className="text-xs text-lpu-text-muted">
+                  Scoring this session marks it as a mock interview. Your student can read the scorecard here.
+                </p>
+              </div>
+            ) : scorecard ? (
+              <div className="mt-2 space-y-1.5">
+                <div className="flex flex-wrap gap-2">
+                  {SCORECARD_FIELDS.map((f) => (
+                    <Badge key={f.key} variant="secondary">
+                      {f.label}: {scorecard[f.key]} / 5
+                    </Badge>
+                  ))}
+                </div>
+                {scorecard.comment && <p className="text-sm text-neutral-800">“{scorecard.comment}”</p>}
+              </div>
+            ) : (
+              <p className="mt-1.5 text-sm text-lpu-text-muted">
+                No scorecard for this session yet. If this was a mock interview, your mentor can score it here.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function MentorshipWorkspace({ role }: { role: 'student' | 'mentor' }) {
   const params = useParams();
   const router = useRouter();
@@ -110,10 +693,56 @@ export function MentorshipWorkspace({ role }: { role: 'student' | 'mentor' }) {
   // and the last decision error (rendered above the sessions list).
   const [sessionActionId, setSessionActionId] = useState<string | null>(null);
   const [sessionActionError, setSessionActionError] = useState<string | null>(null);
+  // Themed confirm dialogs (Slice 2 — goal delete). Rendered once via
+  // {dialogs} in the main return.
+  const { showConfirm, dialogs } = useThemedDialogs();
+  // Goals (Slice 2): create-dialog fields + per-goal busy + tab error.
+  const [goalDialogOpen, setGoalDialogOpen] = useState(false);
+  const [goalTitle, setGoalTitle] = useState('');
+  const [goalDescription, setGoalDescription] = useState('');
+  const [goalTargetDate, setGoalTargetDate] = useState('');
+  const [goalFormError, setGoalFormError] = useState<string | null>(null);
+  const [goalSaving, setGoalSaving] = useState(false);
+  const [goalActionId, setGoalActionId] = useState<string | null>(null);
+  const [goalError, setGoalError] = useState<string | null>(null);
+  // Feedback (Slice 2): the mentorship's feedback list, the caller's
+  // own backend user id (from /me — splits given vs received), and
+  // the form. Rating 0 = not chosen yet.
+  const [feedbackList, setFeedbackList] = useState<MentorshipFeedback[]>([]);
+  const [myUserId, setMyUserId] = useState<string>('');
+  const [fbLoadError, setFbLoadError] = useState<string | null>(null);
+  const [fbRating, setFbRating] = useState(0);
+  const [fbComments, setFbComments] = useState('');
+  const [fbUsefulness, setFbUsefulness] = useState('');
+  const [fbLearningOutcome, setFbLearningOutcome] = useState('');
+  const [fbPreparedness, setFbPreparedness] = useState('');
+  const [fbProgressScore, setFbProgressScore] = useState('');
+  const [fbEngagement, setFbEngagement] = useState('');
+  const [fbError, setFbError] = useState<string | null>(null);
+  const [fbSaving, setFbSaving] = useState(false);
+  // Session AI (Slice 7): a mentor's read-only view of their
+  // mentee's skill roadmap (GET /mentorships/:id/roadmap). Loaded
+  // alongside the workspace for mentors only; a failed read leaves
+  // the card saying so rather than sinking the workspace.
+  const [mentorRoadmap, setMentorRoadmap] = useState<SkillRoadmap | null>(null);
+  const [mentorRoadmapState, setMentorRoadmapState] = useState<'loading' | 'ready' | 'error'>('loading');
 
   async function loadSessions() {
     const sess = await mentorshipService.getSessions(id);
     setSessions(sess || []);
+  }
+
+  // Slice 2: goals and feedback are re-read from the server after
+  // every write — the lists on screen are always the backend's
+  // record, never a locally edited copy.
+  async function loadGoals() {
+    const g = await mentorshipService.getGoals(id);
+    setGoals(g || []);
+  }
+
+  async function loadFeedback() {
+    const list = await mentorshipService.getFeedback(id);
+    setFeedbackList(list || []);
   }
 
   useEffect(() => {
@@ -131,6 +760,31 @@ export function MentorshipWorkspace({ role }: { role: 'student' | 'mentor' }) {
         setMentorship(found);
         setSessions(sess || []);
         setGoals(g || []);
+        // Slice 2: feedback + the caller's own backend id (for the
+        // given/received split). A feedback read failure must not
+        // sink the whole workspace — it surfaces inside its own tab.
+        try {
+          const [list, me] = await Promise.all([
+            mentorshipService.getFeedback(id),
+            userService.getMe(),
+          ]);
+          setFeedbackList(list || []);
+          if (me?.id) setMyUserId(String(me.id));
+        } catch (err: any) {
+          setFbLoadError(err?.message || 'Could not load feedback for this mentorship.');
+        }
+        // Slice 7: the mentee's roadmap, for the mentor's
+        // read-only overview card. Its own try/catch — a roadmap
+        // read failure never sinks the workspace.
+        if (isMentor) {
+          try {
+            const rm = await roadmapsService.getMentorshipRoadmap(id);
+            setMentorRoadmap(rm);
+            setMentorRoadmapState('ready');
+          } catch {
+            setMentorRoadmapState('error');
+          }
+        }
         if (!found) setLoadError('This mentorship couldn’t be found.');
       } catch (err: any) {
         setLoadError(err?.message || 'Could not load this mentorship.');
@@ -170,6 +824,146 @@ export function MentorshipWorkspace({ role }: { role: 'student' | 'mentor' }) {
       setSessionActionError(err?.message || 'Could not save that decision. Please try again.');
     } finally {
       setSessionActionId(null);
+    }
+  };
+
+  // ── Goals (Slice 2) ──────────────────────────────────────────────
+  const openCreateGoal = () => {
+    setGoalTitle('');
+    setGoalDescription('');
+    setGoalTargetDate('');
+    setGoalFormError(null);
+    setGoalDialogOpen(true);
+  };
+
+  // CreateGoalDto: title, description and targetDate are ALL
+  // required — the same three checks here, with honest messages,
+  // before anything is sent.
+  const handleCreateGoal = async () => {
+    const title = goalTitle.trim();
+    const description = goalDescription.trim();
+    if (!title) {
+      setGoalFormError('Give the goal a title.');
+      return;
+    }
+    if (!description) {
+      setGoalFormError('Describe the goal — a sentence or two on what done looks like.');
+      return;
+    }
+    if (!goalTargetDate) {
+      setGoalFormError('Choose a target date for the goal.');
+      return;
+    }
+    setGoalSaving(true);
+    setGoalFormError(null);
+    setGoalError(null);
+    try {
+      await mentorshipService.createGoal(id, { title, description, targetDate: goalTargetDate });
+      await loadGoals();
+      setGoalDialogOpen(false);
+    } catch (err: any) {
+      setGoalFormError(err?.message || 'Could not save the goal. Please try again.');
+    } finally {
+      setGoalSaving(false);
+    }
+  };
+
+  // Progress save: { progress } ONLY — a percentage never flips the
+  // goal's status (mirrors the chat action layer exactly).
+  const handleSaveGoalProgress = async (goal: Goal, progress: number) => {
+    setGoalActionId(goal.id);
+    setGoalError(null);
+    try {
+      await mentorshipService.updateGoal(goal.id, { progress });
+      await loadGoals();
+    } catch (err: any) {
+      setGoalError(err?.message || 'Could not save that progress. Please try again.');
+    } finally {
+      setGoalActionId(null);
+    }
+  };
+
+  const handleCompleteGoal = async (goal: Goal) => {
+    setGoalActionId(goal.id);
+    setGoalError(null);
+    try {
+      await mentorshipService.updateGoal(goal.id, { status: 'COMPLETED' });
+      await loadGoals();
+    } catch (err: any) {
+      setGoalError(err?.message || 'Could not mark that goal complete. Please try again.');
+    } finally {
+      setGoalActionId(null);
+    }
+  };
+
+  // Delete asks first (themed confirm naming the exact goal) — the
+  // DELETE only runs on an explicit yes.
+  const handleDeleteGoal = async (goal: Goal) => {
+    const confirmed = await showConfirm({
+      title: 'Delete this goal?',
+      message: `“${goal.title}” will be permanently deleted from this mentorship. This cannot be undone.`,
+      confirmLabel: 'Delete goal',
+    });
+    if (!confirmed) return;
+    setGoalActionId(goal.id);
+    setGoalError(null);
+    try {
+      await mentorshipService.deleteGoal(goal.id);
+      await loadGoals();
+    } catch (err: any) {
+      setGoalError(err?.message || 'Could not delete that goal. Please try again.');
+    } finally {
+      setGoalActionId(null);
+    }
+  };
+
+  // ── Feedback (Slice 2) ───────────────────────────────────────────
+  // Rating is validated exactly as CreateFeedbackDto validates it —
+  // a whole number from 1 to 5 — before anything is sent. Optional
+  // fields are sent only when the user actually set them.
+  const retryFeedbackLoad = async () => {
+    setFbLoadError(null);
+    try {
+      const [list, me] = await Promise.all([
+        mentorshipService.getFeedback(id),
+        userService.getMe(),
+      ]);
+      setFeedbackList(list || []);
+      if (me?.id) setMyUserId(String(me.id));
+    } catch (err: any) {
+      setFbLoadError(err?.message || 'Could not load feedback for this mentorship.');
+    }
+  };
+
+  const handleSubmitFeedback = async () => {
+    if (!Number.isInteger(fbRating) || fbRating < 1 || fbRating > 5) {
+      setFbError('Choose a rating from 1 to 5 stars.');
+      return;
+    }
+    const dto: Parameters<typeof mentorshipService.createFeedback>[1] = { rating: fbRating };
+    const comments = fbComments.trim();
+    if (comments) dto.comments = comments;
+    if (isMentor) {
+      if (fbPreparedness) dto.preparedness = Number(fbPreparedness);
+      if (fbProgressScore) dto.progressScore = Number(fbProgressScore);
+      if (fbEngagement) dto.engagement = Number(fbEngagement);
+    } else {
+      if (fbUsefulness) dto.usefulness = Number(fbUsefulness);
+      const outcome = fbLearningOutcome.trim();
+      if (outcome) dto.learningOutcome = outcome;
+    }
+    setFbSaving(true);
+    setFbError(null);
+    try {
+      await mentorshipService.createFeedback(id, dto);
+      // Re-read: the form is replaced by the submitted feedback
+      // because the server's list now contains it — the duplicate
+      // guard in the UI is the list itself, not a local flag.
+      await loadFeedback();
+    } catch (err: any) {
+      setFbError(err?.message || 'Could not save your feedback. Please try again.');
+    } finally {
+      setFbSaving(false);
     }
   };
 
@@ -263,6 +1057,16 @@ export function MentorshipWorkspace({ role }: { role: 'student' | 'mentor' }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [sessionDialog, formSaving]);
 
+  // Escape closes the goal dialog, except while saving.
+  useEffect(() => {
+    if (!goalDialogOpen || goalSaving) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setGoalDialogOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [goalDialogOpen, goalSaving]);
+
   if (loading) {
     return <div className="animate-pulse space-y-8">
       <div className="h-32 bg-gray-50 rounded-xl" />
@@ -310,8 +1114,21 @@ export function MentorshipWorkspace({ role }: { role: 'student' | 'mentor' }) {
       .filter((s) => s.status === 'SCHEDULED' && new Date(s.startTime) > new Date())
       .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime())[0] ?? null;
 
+  // Feedback split (Slice 2): mine vs received, by matching each
+  // row's submitter id against my own backend id from /me. When my
+  // id is unknown (the /me read failed), nothing is labelled given
+  // or received — the tab shows one combined list and still offers
+  // the form; the backend's duplicate refusal stays the last word.
+  const myFeedback = myUserId
+    ? feedbackList.find((f) => feedbackSubmitterId(f) === myUserId) ?? null
+    : null;
+  const receivedFeedback = myUserId
+    ? feedbackList.filter((f) => feedbackSubmitterId(f) !== myUserId)
+    : [];
+
   return (
     <div className="space-y-6">
+      {dialogs}
       {/* Header Profile Card — the other party of this mentorship (Item 2) */}
       <div className="bg-white border border-lpu-border rounded-xl p-6 flex flex-col md:flex-row items-center md:items-start gap-6 shadow-sm">
         {headerImageUrl ? (
@@ -427,6 +1244,54 @@ export function MentorshipWorkspace({ role }: { role: 'student' | 'mentor' }) {
               </CardContent>
             </Card>
           </div>
+
+          {isMentor && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <Target className="w-5 h-5 text-neutral-900" /> Student’s skill roadmap
+                </CardTitle>
+                <CardDescription>
+                  Read-only — your mentee’s roadmap, generated by Mentorly AI from their real skills and target role.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {mentorRoadmapState === 'loading' ? (
+                  <p className="text-sm text-lpu-text-muted">Loading…</p>
+                ) : mentorRoadmapState === 'error' ? (
+                  <p className="text-sm text-lpu-text-muted">Couldn’t load the roadmap right now.</p>
+                ) : mentorRoadmap ? (
+                  <div className="space-y-2">
+                    <p className="text-xs text-lpu-text-muted">
+                      Generated{' '}
+                      {new Date(mentorRoadmap.generatedAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}
+                      {' · '}
+                      {mentorRoadmap.items.filter((i) => i.done).length} of {mentorRoadmap.items.length} done
+                    </p>
+                    <ul className="space-y-1.5">
+                      {[...mentorRoadmap.items]
+                        .sort((a, b) => a.order - b.order)
+                        .map((item) => (
+                          <li key={item.itemId} className="flex items-start gap-2 text-sm">
+                            {item.done ? (
+                              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                            ) : (
+                              <span className="mt-0.5 h-4 w-4 shrink-0 rounded-full border border-neutral-300" />
+                            )}
+                            <span>
+                              <span className="font-medium text-neutral-900">{item.title}</span>
+                              <span className="text-lpu-text-secondary"> — {item.why}</span>
+                            </span>
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <p className="text-sm text-lpu-text-muted">Your mentee hasn’t generated a skill roadmap yet.</p>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </TabsContent>
 
         <TabsContent value="sessions" className="mt-6 space-y-4">
@@ -509,50 +1374,221 @@ export function MentorshipWorkspace({ role }: { role: 'student' | 'mentor' }) {
                     )}
                   </div>
                 </CardContent>
+                <SessionAiPanel session={session} isMentor={isMentor} />
               </Card>
             ))}
           </div>
         </TabsContent>
 
         <TabsContent value="goals" className="mt-6 space-y-4">
-           <div className="flex justify-between items-center">
+          <div className="flex justify-between items-center">
             <h3 className="font-semibold text-lg">Action Plan</h3>
-            <Button size="sm">Add Goal</Button>
+            <Button size="sm" onClick={openCreateGoal}>Add Goal</Button>
           </div>
+          {goalError && (
+            <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{goalError}</span>
+            </div>
+          )}
           <div className="grid gap-4">
-            {goals.map(goal => (
-              <Card key={goal.id}>
-                <CardContent className="p-4 space-y-4">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <p className="font-semibold">{goal.title}</p>
-                      <p className="text-sm text-lpu-text-secondary mt-1">{goal.description}</p>
-                    </div>
-                    {goal.status === 'COMPLETED' ? (
-                      <Badge variant="success" className="bg-emerald-50 text-emerald-700"><CheckCircle2 className="w-3 h-3 mr-1"/> Done</Badge>
-                    ) : (
-                      <Badge variant="secondary" className="bg-blue-50 text-neutral-900">In Progress</Badge>
-                    )}
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="flex justify-between text-xs text-lpu-text-muted">
-                      <span>Progress</span>
-                      <span>{goal.progress}%</span>
-                    </div>
-                    <Progress value={goal.progress} className="h-2" />
-                  </div>
-                </CardContent>
-              </Card>
+            {goals.length === 0 && (
+              <p className="text-sm text-lpu-text-muted">No goals yet — add the first one.</p>
+            )}
+            {goals.map((goal) => (
+              <GoalCard
+                key={goal.id}
+                goal={goal}
+                busy={goalActionId === goal.id}
+                onSaveProgress={handleSaveGoalProgress}
+                onComplete={handleCompleteGoal}
+                onDelete={handleDeleteGoal}
+              />
             ))}
           </div>
         </TabsContent>
 
-        <TabsContent value="feedback" className="mt-6 text-center py-12">
-           <div className="mx-auto w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-             <FileText className="w-6 h-6 text-lpu-text-muted" />
-           </div>
-           <h3 className="text-lg font-medium">Session Feedback</h3>
-           <p className="text-sm text-lpu-text-secondary mt-2">Feedback records will appear here after sessions are completed.</p>
+        <TabsContent value="feedback" className="mt-6 space-y-6">
+          <div className="flex justify-between items-center">
+            <h3 className="font-semibold text-lg">Mentorship Feedback</h3>
+          </div>
+
+          {fbLoadError ? (
+            <Card className="flex flex-col items-center justify-center py-12 text-center">
+              <CardContent className="pt-6">
+                <p className="text-sm text-red-600">{fbLoadError}</p>
+                <div className="mt-4">
+                  <Button variant="outline" size="sm" onClick={retryFeedbackLoad}>Retry</Button>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <>
+              {myUserId ? (
+                <div className="space-y-3">
+                  <h4 className="text-sm font-semibold text-neutral-900">Feedback you received</h4>
+                  {receivedFeedback.length === 0 ? (
+                    <p className="text-sm text-lpu-text-muted">No feedback received yet.</p>
+                  ) : (
+                    receivedFeedback.map((f) => (
+                      <FeedbackCard
+                        key={f.id}
+                        feedback={f}
+                        authorLabel={feedbackSubmitterName(f) || headerName}
+                      />
+                    ))
+                  )}
+                </div>
+              ) : (
+                feedbackList.length > 0 && (
+                  <div className="space-y-3">
+                    <h4 className="text-sm font-semibold text-neutral-900">Feedback on this mentorship</h4>
+                    {feedbackList.map((f) => (
+                      <FeedbackCard
+                        key={f.id}
+                        feedback={f}
+                        authorLabel={feedbackSubmitterName(f) || 'Mentorship participant'}
+                      />
+                    ))}
+                  </div>
+                )
+              )}
+
+              <div className="space-y-3">
+                <h4 className="text-sm font-semibold text-neutral-900">Your feedback</h4>
+                {myFeedback ? (
+                  <FeedbackCard feedback={myFeedback} authorLabel="You" />
+                ) : (
+                  <Card>
+                    <CardContent className="p-4 space-y-4">
+                      <p className="text-sm text-lpu-text-secondary">
+                        Share feedback on this mentorship with {headerName}. You can submit feedback once.
+                      </p>
+                      {fbError && (
+                        <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+                          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                          <span>{fbError}</span>
+                        </div>
+                      )}
+                      <div>
+                        <span className="block text-sm font-medium text-neutral-900" id="feedback-rating-label">Your rating</span>
+                        <div className="mt-1.5 flex items-center gap-1" role="radiogroup" aria-labelledby="feedback-rating-label">
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <button
+                              key={n}
+                              type="button"
+                              role="radio"
+                              aria-checked={fbRating === n}
+                              aria-label={`Rate ${n} star${n === 1 ? '' : 's'}`}
+                              onClick={() => setFbRating(n)}
+                              className="rounded-full p-1 hover:bg-neutral-100"
+                            >
+                              <Star className={n <= fbRating ? 'h-6 w-6 fill-amber-400 text-amber-400' : 'h-6 w-6 text-neutral-300'} />
+                            </button>
+                          ))}
+                          {fbRating > 0 && <span className="ml-2 text-sm text-lpu-text-secondary">{fbRating} / 5</span>}
+                        </div>
+                      </div>
+                      {isMentor ? (
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          <div>
+                    <label className="block text-sm font-medium text-neutral-900" htmlFor="feedback-preparedness">Preparedness <span className="font-normal text-neutral-400">(optional)</span></label>
+                    <select
+                      id="feedback-preparedness"
+                      value={fbPreparedness}
+                      onChange={(e) => setFbPreparedness(e.target.value)}
+                      className="mt-1.5 h-10 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm text-neutral-900 outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/20"
+                    >
+                      <option value="">Not scored</option>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <option key={n} value={n}>{n} / 5</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-900" htmlFor="feedback-progress">Progress so far <span className="font-normal text-neutral-400">(optional)</span></label>
+                    <select
+                      id="feedback-progress"
+                      value={fbProgressScore}
+                      onChange={(e) => setFbProgressScore(e.target.value)}
+                      className="mt-1.5 h-10 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm text-neutral-900 outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/20"
+                    >
+                      <option value="">Not scored</option>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <option key={n} value={n}>{n} / 5</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-900" htmlFor="feedback-engagement">Engagement <span className="font-normal text-neutral-400">(optional)</span></label>
+                    <select
+                      id="feedback-engagement"
+                      value={fbEngagement}
+                      onChange={(e) => setFbEngagement(e.target.value)}
+                      className="mt-1.5 h-10 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm text-neutral-900 outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/20"
+                    >
+                      <option value="">Not scored</option>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <option key={n} value={n}>{n} / 5</option>
+                      ))}
+                    </select>
+                  </div>
+                        </div>
+                      ) : (
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                    <label className="block text-sm font-medium text-neutral-900" htmlFor="feedback-usefulness">Usefulness <span className="font-normal text-neutral-400">(optional)</span></label>
+                    <select
+                      id="feedback-usefulness"
+                      value={fbUsefulness}
+                      onChange={(e) => setFbUsefulness(e.target.value)}
+                      className="mt-1.5 h-10 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm text-neutral-900 outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/20"
+                    >
+                      <option value="">Not scored</option>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <option key={n} value={n}>{n} / 5</option>
+                      ))}
+                    </select>
+                  </div>
+                          <div>
+                            <label className="block text-sm font-medium text-neutral-900" htmlFor="feedback-learning-outcome">Learning outcome <span className="font-normal text-neutral-400">(optional)</span></label>
+                            <input
+                              id="feedback-learning-outcome"
+                              type="text"
+                              value={fbLearningOutcome}
+                              onChange={(e) => setFbLearningOutcome(e.target.value)}
+                              placeholder="What did you take away?"
+                              className="mt-1.5 h-10 w-full rounded-xl border border-neutral-300 bg-white px-4 text-sm text-neutral-900 placeholder:text-neutral-400 outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/20"
+                            />
+                          </div>
+                        </div>
+                      )}
+                      <div>
+                        <label className="block text-sm font-medium text-neutral-900" htmlFor="feedback-comments">Comments <span className="font-normal text-neutral-400">(optional)</span></label>
+                        <textarea
+                          id="feedback-comments"
+                          value={fbComments}
+                          rows={3}
+                          onChange={(e) => setFbComments(e.target.value)}
+                          placeholder="Anything you'd like to add?"
+                          className="mt-1.5 w-full resize-none rounded-xl border border-neutral-300 bg-white px-4 py-3 text-sm text-neutral-900 placeholder:text-neutral-400 outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/20"
+                        />
+                      </div>
+                      <div className="flex justify-end">
+                        <Button
+                          onClick={handleSubmitFeedback}
+                          disabled={fbSaving}
+                          className="rounded-full bg-neutral-900 px-6 text-white hover:bg-neutral-800 disabled:opacity-50"
+                        >
+                          {fbSaving ? 'Saving…' : 'Submit feedback'}
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+            </>
+          )}
         </TabsContent>
       </Tabs>
 
@@ -687,6 +1723,98 @@ export function MentorshipWorkspace({ role }: { role: 'student' | 'mentor' }) {
                 className="rounded-full bg-neutral-900 px-6 text-white hover:bg-neutral-800 disabled:opacity-50"
               >
                 {formSaving ? 'Saving…' : sessionDialog.mode === 'edit' ? 'Save changes' : isMentor ? 'Schedule session' : 'Send request'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {goalDialogOpen && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="goal-dialog-title"
+        >
+          <div aria-hidden="true" className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => { if (!goalSaving) setGoalDialogOpen(false); }} />
+          <div className="relative w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-5 shadow-xl outline-none">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="goal-dialog-title" className="text-base font-bold text-neutral-900">
+                  Add a goal
+                </h2>
+                <p className="mt-1 text-sm leading-relaxed text-neutral-600">
+                  For your mentorship with {headerName}. Title, description and target date are all required.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGoalDialogOpen(false)}
+                disabled={goalSaving}
+                aria-label="Close"
+                className="shrink-0 rounded-full p-1 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-50"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {goalFormError && (
+              <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{goalFormError}</span>
+              </div>
+            )}
+
+            <label className="mt-4 block text-sm font-medium text-neutral-900" htmlFor="goal-title">
+              Title
+            </label>
+            <input
+              id="goal-title"
+              type="text"
+              value={goalTitle}
+              onChange={(e) => setGoalTitle(e.target.value)}
+              placeholder="e.g. Crack the DSA interview round"
+              className="mt-1.5 h-10 w-full rounded-xl border border-neutral-300 bg-white px-4 text-sm text-neutral-900 placeholder:text-neutral-400 outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/20"
+            />
+
+            <label className="mt-3 block text-sm font-medium text-neutral-900" htmlFor="goal-description">
+              Description
+            </label>
+            <textarea
+              id="goal-description"
+              value={goalDescription}
+              rows={3}
+              onChange={(e) => setGoalDescription(e.target.value)}
+              placeholder="What does done look like for this goal?"
+              className="mt-1.5 w-full resize-none rounded-xl border border-neutral-300 bg-white px-4 py-3 text-sm text-neutral-900 placeholder:text-neutral-400 outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/20"
+            />
+
+            <label className="mt-3 block text-sm font-medium text-neutral-900" htmlFor="goal-target-date">
+              Target date
+            </label>
+            <input
+              id="goal-target-date"
+              type="date"
+              value={goalTargetDate}
+              onChange={(e) => setGoalTargetDate(e.target.value)}
+              className="mt-1.5 h-10 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm text-neutral-900 outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/20"
+            />
+
+            <div className="mt-5 flex justify-end gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setGoalDialogOpen(false)}
+                disabled={goalSaving}
+                className="rounded-full border-neutral-300 bg-white px-5 text-neutral-900 hover:bg-neutral-100"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleCreateGoal}
+                disabled={goalSaving}
+                className="rounded-full bg-neutral-900 px-6 text-white hover:bg-neutral-800 disabled:opacity-50"
+              >
+                {goalSaving ? 'Saving…' : 'Add goal'}
               </Button>
             </div>
           </div>

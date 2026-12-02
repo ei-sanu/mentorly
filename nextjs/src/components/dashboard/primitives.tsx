@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
 import {
   AlertCircle,
   RefreshCw,
@@ -186,10 +187,7 @@ export function LastUpdatedBar({
           Updated {relativeTime(lastUpdated)}
         </span>
       )}
-      <Button variant="outline" size="sm" onClick={onRefresh} disabled={refreshing} className="rounded-xl h-8">
-        <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${refreshing ? 'animate-spin' : ''}`} />
-        Refresh
-      </Button>
+      <ThemedRefreshButton onClick={onRefresh} refreshing={refreshing} disabled={refreshing} />
     </div>
   );
 }

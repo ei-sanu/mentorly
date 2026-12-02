@@ -228,9 +228,9 @@ export function LandingHeader({ isSignedIn: isSignedInProp, className = '', onAu
       <nav
         aria-label="Main navigation"
         className={[
-          'flex h-[58px] items-center justify-between gap-4 rounded-full border border-white/15 bg-[#0a0a0a] pl-6 pr-3',
+          'flex h-[58px] items-center justify-between gap-4 rounded-full border border-white/15 bg-[#0a0a0a]/85 pl-6 pr-3 backdrop-blur-xl backdrop-saturate-150',
           'transition-shadow duration-300',
-          scrolled ? 'shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur' : 'shadow-[0_4px_24px_rgba(0,0,0,0.25)]',
+          scrolled ? 'shadow-[0_12px_40px_rgba(0,0,0,0.45)]' : 'shadow-[0_4px_24px_rgba(0,0,0,0.25)]',
         ].join(' ')}
       >
         {/* Wordmark — SANS (serif superseded 2026-11-10). */}
@@ -326,7 +326,7 @@ export function LandingHeader({ isSignedIn: isSignedInProp, className = '', onAu
         <div
           ref={menuRef}
           id="mentorly-mobile-menu"
-          className="mt-2 rounded-[28px] border border-white/15 bg-[#0a0a0a] p-3 shadow-[0_12px_40px_rgba(0,0,0,0.45)] lg:hidden"
+          className="mt-2 rounded-[28px] border border-white/15 bg-[#0a0a0a]/95 p-3 shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl backdrop-saturate-150 lg:hidden"
         >
           {NAV_LINKS.length > 0 && (
             <ul className="flex flex-col">

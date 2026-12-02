@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Sparkles, RefreshCw, AlertCircle, TrendingUp, Target, Building2 } from 'lucide-react';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
+import { Sparkles, AlertCircle, TrendingUp, Target, Building2 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { adminService, placementOfficerService } from '@/services/api';
 import { useRoleGuard } from '@/lib/use-role-guard';
@@ -48,9 +48,7 @@ export default function PlacementAIInsightsPage() {
         description="AI-driven matching and skill gap intelligence for placements."
         icon={Sparkles}
         actions={
-          <Button variant="outline" onClick={load} size="sm" className="rounded-xl">
-            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-          </Button>
+          <ThemedRefreshButton onClick={load} refreshing={loading} />
         }
       />
 

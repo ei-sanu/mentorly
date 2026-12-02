@@ -126,7 +126,7 @@ export default function LandingPage() {
   });
 
   return (
-    <div id="main-content" className="mentorly-light relative flex min-h-screen flex-col bg-[#f2f2f2] text-[#111111]">
+    <div id="main-content" className="mentorly-light relative flex min-h-screen flex-col bg-paper text-[#111111]">
       <div className="relative">
         <LandingHeader onAuthClick={(tab) => setAuthModalTab(tab)} />
       </div>
@@ -154,18 +154,18 @@ export default function LandingPage() {
               <span aria-hidden="true" className="mt-8 block h-[3px] w-12 bg-black" />
             </motion.div>
             <motion.div {...fadeIn(0.2)}>
-              <p className="label-caps mb-4 text-[#9a9a9a]">What it is</p>
+              <p className="label-caps mb-4 text-[#98917E]">What it is</p>
               <p className="max-w-md text-base leading-relaxed text-[#333333]">
                 Mentorly pairs you with verified alumni across industries — so your next step starts with real experience, not guesswork.
               </p>
-              <p className="mt-4 max-w-md text-sm leading-relaxed text-[#6b6b6b]">
+              <p className="mt-4 max-w-md text-sm leading-relaxed text-[#756B58]">
                 Browse mentors, send a request, and meet on the platform. Every mentor is checked before they can accept a mentee.
               </p>
             </motion.div>
           </div>
           <div className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-4 pb-10 md:px-8">
             <p className="label-caps text-black/50">Created for the Mentorly community</p>
-            <p className="label-caps text-[#9a9a9a]">Mentorly © 2026</p>
+            <p className="label-caps text-[#98917E]">Mentorly © 2026</p>
           </div>
         </section>
 
@@ -185,7 +185,7 @@ export default function LandingPage() {
                     <stat.icon className="h-5 w-5 text-[#111111]" />
                   </span>
                   <p className="text-3xl font-semibold tracking-tight text-[#111111] tabular-nums">{stat.value}</p>
-                  <p className="mt-1 text-sm text-[#6b6b6b]">{stat.label}</p>
+                  <p className="mt-1 text-sm text-[#756B58]">{stat.label}</p>
                 </div>
               ))}
             </motion.div>
@@ -196,11 +196,11 @@ export default function LandingPage() {
         <section className="scroll-mt-28 border-t border-black/10 py-24" id="how-it-works">
           <div className="container mx-auto max-w-7xl px-4 md:px-8">
             <div className="mx-auto mb-16 max-w-3xl text-center">
-              <p className="label-caps mb-4 text-[#9a9a9a]">How it works</p>
+              <p className="label-caps mb-4 text-[#98917E]">How it works</p>
               <h2 className="font-display text-3xl tracking-tight text-[#111111] sm:text-4xl">
                 How Mentorly Works
               </h2>
-              <p className="mt-4 text-lg text-[#6b6b6b]">
+              <p className="mt-4 text-lg text-[#756B58]">
                 Three simple steps to accelerate your career growth with the help of experienced alumni.
               </p>
             </div>
@@ -231,7 +231,7 @@ export default function LandingPage() {
                       <item.icon className="h-8 w-8" />
                     </div>
                     <h3 className="mb-2 text-xl font-bold text-[#111111]">{item.step}</h3>
-                    <p className="text-[#6b6b6b]">{item.desc}</p>
+                    <p className="text-[#756B58]">{item.desc}</p>
                   </div>
                 </motion.div>
               ))}
@@ -243,11 +243,11 @@ export default function LandingPage() {
         <section className="scroll-mt-28 border-t border-black/10 py-24" id="industries">
           <div className="container mx-auto max-w-7xl px-4 md:px-8">
             <div className="mx-auto mb-16 max-w-3xl text-center">
-              <p className="label-caps mb-4 text-[#9a9a9a]">Explore Domains</p>
+              <p className="label-caps mb-4 text-[#98917E]">Explore Domains</p>
               <h2 className="font-display text-3xl tracking-tight text-[#111111] sm:text-4xl">
                 Find mentors across every career path
               </h2>
-              <p className="mt-4 text-lg text-[#6b6b6b]">
+              <p className="mt-4 text-lg text-[#756B58]">
                 From product engineering to higher studies abroad — our alumni network spans industries, roles, and
                 geographies.
               </p>
@@ -262,7 +262,7 @@ export default function LandingPage() {
                     </div>
                     <div>
                       <h3 className="text-lg font-bold text-[#111111]">{industry.name}</h3>
-                      <p className="mt-1 text-sm leading-relaxed text-[#6b6b6b]">{industry.detail}</p>
+                      <p className="mt-1 text-sm leading-relaxed text-[#756B58]">{industry.detail}</p>
                     </div>
                   </div>
                 </motion.div>
@@ -275,11 +275,11 @@ export default function LandingPage() {
         <section className="scroll-mt-28 border-t border-black/10 py-24" id="benefits">
           <div className="container mx-auto max-w-7xl px-4 md:px-8">
             <div className="mx-auto mb-16 max-w-3xl text-center">
-              <p className="label-caps mb-4 text-[#9a9a9a]">Why Mentorly</p>
+              <p className="label-caps mb-4 text-[#98917E]">Why Mentorly</p>
               <h2 className="font-display text-3xl tracking-tight text-[#111111] sm:text-4xl">
                 Why choose Mentorly?
               </h2>
-              <p className="mt-4 text-lg text-[#6b6b6b]">
+              <p className="mt-4 text-lg text-[#756B58]">
                 Designed exclusively for the Mentorly community to foster meaningful professional relationships.
               </p>
             </div>
@@ -306,7 +306,7 @@ export default function LandingPage() {
                     <benefit.icon className="h-8 w-8" />
                   </div>
                   <h3 className="mb-2 text-xl font-bold text-[#111111]">{benefit.title}</h3>
-                  <p className="text-[#6b6b6b]">{benefit.desc}</p>
+                  <p className="text-[#756B58]">{benefit.desc}</p>
                 </motion.div>
               ))}
             </div>
@@ -317,11 +317,11 @@ export default function LandingPage() {
         <section className="scroll-mt-28 border-t border-black/10 py-24" id="testimonials">
           <div className="container mx-auto max-w-7xl px-4 md:px-8">
             <div className="mx-auto mb-16 max-w-3xl text-center">
-              <p className="label-caps mb-4 text-[#9a9a9a]">Success Stories</p>
+              <p className="label-caps mb-4 text-[#98917E]">Success Stories</p>
               <h2 className="font-display text-3xl tracking-tight text-[#111111] sm:text-4xl">
                 Loved by students and mentors alike
               </h2>
-              <p className="mt-4 text-lg text-[#6b6b6b]">
+              <p className="mt-4 text-lg text-[#756B58]">
                 Real stories from the Mentorly community — placements secured, careers accelerated, and knowledge passed on.
               </p>
             </div>
@@ -330,8 +330,8 @@ export default function LandingPage() {
               {TESTIMONIALS.map((t, i) => (
                 <motion.figure key={t.name} {...fadeIn(i * 0.1)}>
                   <div className="pulse-card flex h-full flex-col rounded-lg border p-8">
-                    <Quote className="mb-4 h-8 w-8 text-[#9a9a9a]" fill="currentColor" />
-                    <blockquote className="flex-1 leading-relaxed text-[#555555]">
+                    <Quote className="mb-4 h-8 w-8 text-[#98917E]" fill="currentColor" />
+                    <blockquote className="flex-1 leading-relaxed text-[#5C5443]">
                       &ldquo;{t.quote}&rdquo;
                     </blockquote>
                     <figcaption className="mt-6 flex items-center gap-3 border-t border-black/10 pt-6">
@@ -340,7 +340,7 @@ export default function LandingPage() {
                       </div>
                       <div>
                         <p className="font-bold text-[#111111]">{t.name}</p>
-                        <p className="text-sm text-[#9a9a9a]">{t.role}</p>
+                        <p className="text-sm text-[#98917E]">{t.role}</p>
                       </div>
                     </figcaption>
                     <div className="mt-4 inline-flex w-fit items-center gap-1.5 rounded-sm border border-black/10 bg-black/5 px-3 py-1 text-xs font-semibold text-[#111111]">
@@ -415,11 +415,11 @@ export default function LandingPage() {
         <section className="scroll-mt-28 border-t border-black/10 py-24" id="faq">
           <div className="container mx-auto max-w-3xl px-4 md:px-8">
             <div className="mb-16 text-center">
-              <p className="label-caps mb-4 text-[#9a9a9a]">FAQ</p>
+              <p className="label-caps mb-4 text-[#98917E]">FAQ</p>
               <h2 className="font-display text-3xl tracking-tight text-[#111111] sm:text-4xl">
                 Frequently asked questions
               </h2>
-              <p className="mt-4 text-lg text-[#6b6b6b]">
+              <p className="mt-4 text-lg text-[#756B58]">
                 Everything you need to know about getting started with Mentorly.
               </p>
             </div>
@@ -450,7 +450,7 @@ export default function LandingPage() {
                         }`}
                       >
                         <div className="overflow-hidden">
-                          <p className="leading-relaxed text-[#6b6b6b]">{faq.answer}</p>
+                          <p className="leading-relaxed text-[#756B58]">{faq.answer}</p>
                         </div>
                       </div>
                     </button>
@@ -475,7 +475,7 @@ export default function LandingPage() {
               <h2 className="font-display text-3xl leading-tight tracking-tight text-[#111111] sm:text-4xl md:text-5xl">
                 Your career deserves a great mentor.
               </h2>
-              <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-[#6b6b6b]">
+              <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-[#756B58]">
                 Join thousands of students already accelerating their journeys with guidance from verified alumni.
                 Sign up today — your first mentorship request takes less than two minutes.
               </p>
@@ -489,7 +489,7 @@ export default function LandingPage() {
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Button>
               </div>
-              <p className="mt-4 text-sm text-[#9a9a9a]">
+              <p className="mt-4 text-sm text-[#98917E]">
                 No credit card required · Open to all students and alumni
               </p>
             </motion.div>

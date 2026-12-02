@@ -37,24 +37,27 @@
  */
 
 :root {
-  /* Surfaces */
-  --mentorly-bg: #f2f2f2; /* flat very light grey page background */
+  /* Surfaces — WW/STUDIO palette (2026-12-01): Paper / Stone / Coral /
+   * Black. Paper is the page background; Stone is the secondary surface;
+   * derived tints are named in globals.css @theme (stone-soft #EFEAE0,
+   * stone-deep #D8CFBB) and mirrored here. */
+  --mentorly-bg: #F6F4F1; /* Paper — flat warm off-white page background */
   --mentorly-surface: #ffffff; /* white cards / pills / dock */
-  --mentorly-surface-soft: #f7f7f7; /* waitlist / secondary sections */
+  --mentorly-surface-soft: #EFEAE0; /* stone-soft — waitlist / secondary sections */
   --mentorly-404-bg: #fbeedf; /* peach/cream — 404 page ONLY, intentional */
 
   /* Ink */
   --mentorly-ink: #111111; /* near-black text */
   --mentorly-ink-soft: #333333; /* body copy on light grey */
-  --mentorly-muted: #6b6b6b; /* secondary / meta text */
-  --mentorly-faint: #9a9a9a; /* captions, disabled text */
+  --mentorly-muted: #756B58; /* warm secondary / meta text (~4.7:1 on Paper) */
+  --mentorly-faint: #98917E; /* warm captions, disabled text (same weight as the old #9a9a9a) */
 
   /* Lines + buttons */
-  --mentorly-hairline: rgba(0, 0, 0, 0.08); /* 1px borders */
-  --mentorly-hairline-strong: rgba(0, 0, 0, 0.14);
+  --mentorly-hairline: rgba(87, 76, 58, 0.14); /* 1px borders, Stone-derived */
+  --mentorly-hairline-strong: rgba(87, 76, 58, 0.26);
   --mentorly-black: #0a0a0a; /* pill navbar, black buttons */
-  --mentorly-grey-btn: #3f3f46; /* zinc-700 — grey pill CTA */
-  --mentorly-grey-btn-hover: #52525b; /* zinc-600 */
+  --mentorly-grey-btn: #3B362B; /* warm charcoal — grey pill CTA */
+  --mentorly-grey-btn-hover: #4E4738; /* warm charcoal, lighter */
 
   /* Type — ONE sans stack, everywhere */
   --mentorly-font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI',
@@ -66,6 +69,23 @@
   --mentorly-page-max: 1120px; /* page column */
   --mentorly-narrow-max: 580px; /* About text column (~560–600px) */
   --mentorly-navbar-offset: 98px; /* 58px pill + 32px top (mt-8) + 8px gap */
+
+  /* Glass materials (2026-12-01, iOS-standard materials on the light
+   * palette) — consumed by .glass-thick / .glass-thin /
+   * .glass-panel / .pulse-card / .pulse-dialog in globals.css. Thick =
+   * floating chrome + overlays (blur 20px, saturate 180%); thin = card
+   * shells (blur 12px, saturate 160%). --glass-solid-bg is the solid
+   * fill used when backdrop-filter is unsupported or the user prefers
+   * reduced transparency — glass never resolves to transparent. */
+  --glass-thick-bg: rgba(250, 248, 244, 0.72); /* translucent paper-white */
+  --glass-thick-filter: blur(20px) saturate(180%);
+  --glass-thin-bg: rgba(255, 255, 255, 0.66); /* translucent white */
+  --glass-thin-filter: blur(12px) saturate(160%);
+  --glass-border: rgba(216, 207, 187, 0.85); /* stone-deep hairline */
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.55); /* top inner highlight */
+  --glass-thick-shadow: 0 24px 64px rgba(23, 20, 16, 0.16);
+  --glass-thin-shadow: 0 8px 30px rgba(23, 20, 16, 0.06);
+  --glass-solid-bg: #FBF9F6; /* warm off-white — the no-blur fallback fill */
 }
 
 /* ── Base ───────────────────────────────────────────────────────────── */
@@ -83,9 +103,23 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--mentorly-ink);
+  outline: 2px solid #F95C4B; /* Coral — the palette's focus-ring accent */
   outline-offset: 3px;
   border-radius: 4px;
+}
+
+/* Text-entry fields never wear the coral outline (2026-12-02): the
+ * accent belongs to controls — buttons, links, tabs. Fields carry
+ * their own focus treatments (ring utilities on form inputs, the
+ * coral border shift on the dark auth surfaces) and those stay
+ * untouched; this only lifts the global outline off fields, whose
+ * focus reads through their own ring/border and the caret. */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[contenteditable]:focus-visible {
+  outline: none;
+  outline-offset: 0;
 }
 
 /* Anchor targets stop clear of the floating pill (see smooth-scroll.ts). */
@@ -143,7 +177,7 @@ html {
   transition: background 0.2s ease, transform 0.2s ease;
 }
 .mentorly-btn-black:hover {
-  background: #262626;
+  background: #29241B;
 }
 .mentorly-btn-black:disabled {
   opacity: 0.55;
@@ -164,7 +198,7 @@ html {
   transition: background 0.2s ease;
 }
 .mentorly-btn-white:hover {
-  background: #f0f0f0;
+  background: #EFEAE0;
 }
 
 /* Light-grey secondary button (Opero-style hero pair, 2026-11-11).
@@ -175,14 +209,14 @@ html {
   justify-content: center;
   gap: 0.5rem;
   border-radius: var(--mentorly-radius-pill);
-  background: #ececec;
+  background: #E4DED2; /* Stone */
   color: var(--mentorly-ink);
   font-weight: 500;
   padding: 0.875rem 1.75rem;
   transition: background 0.2s ease;
 }
 .mentorly-btn-grey:hover {
-  background: #e0e0e0;
+  background: #D8CFBB; /* stone-deep */
 }
 
 /* White icon dock (About + reference): soft pill, small square tiles. */
@@ -203,12 +237,12 @@ html {
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 0.75rem;
-  background: #f0f0f0;
+  background: #EFEAE0;
   color: var(--mentorly-ink);
   transition: background 0.2s ease, transform 0.2s ease;
 }
 .mentorly-dock a:hover {
-  background: #e4e4e4;
+  background: #E4DED2;
   transform: translateY(-2px);
 }
 
@@ -231,22 +265,22 @@ html {
 
 /* ── Light landing scope (Mac apply 2026-11-10) ─────────────────────── */
 /* The landing page root carries `.mentorly-light` (see HomePage.tsx).
- * The old `.glass-theme .pulse-card` rules in globals.css render dark
- * glass cards; inside the light landing those same cards must be white.
- * These unlayered rules sit above Tailwind's layered utilities, so they
- * win over the dark glass without touching globals.css or any card's
+ * Inside the light landing, pulse-cards take the same thin glass
+ * material as the rest of the app (2026-12-01), with the landing's own
+ * hairline colour. These unlayered rules sit above Tailwind's layered
+ * utilities, so they win without touching globals.css or any card's
  * markup. Dashboard pages keep `.glass-theme`/`.app-shell` and are
  * unaffected — this scope exists only on the landing page. */
 .mentorly-light .pulse-card {
-  background: var(--mentorly-surface);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  background: var(--glass-thin-bg);
+  -webkit-backdrop-filter: var(--glass-thin-filter);
+  backdrop-filter: var(--glass-thin-filter);
   border-color: var(--mentorly-hairline);
   border-radius: 12px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--glass-thin-shadow), var(--glass-highlight);
 }
 .mentorly-light .pulse-skeleton {
-  background: rgba(0, 0, 0, 0.08);
+  background: #E9E2D3;
 }
 .mentorly-light .pulse-skeleton::after {
   background: linear-gradient(100deg, transparent 20%, rgba(0, 0, 0, 0.06) 50%, transparent 80%);

@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { 
   Users, UserCheck, ShieldAlert, FileText, CheckCircle2, XCircle, 
-  AlertCircle, Activity, Search, RefreshCw, Eye, Calendar, BookOpen, 
+  AlertCircle, Activity, Search, Eye, Calendar, BookOpen, 
   Building, Award, Star, TrendingUp, Sparkles, Sliders, ArrowRight,
   ClipboardList, Bell, User, Clock, Check, Phone, ArrowUpDown, X, GraduationCap
 } from 'lucide-react';
@@ -15,6 +15,7 @@ import { alumniOfficerService } from '@/services/api';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { io, Socket } from 'socket.io-client';
@@ -307,16 +308,7 @@ export default function AlumniOfficerDashboard() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Button 
-            variant="outline" 
-            size="sm"
-            onClick={() => loadOverviewMetrics(true)}
-            disabled={refreshing}
-            className="rounded-xl"
-          >
-            <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
+          <ThemedRefreshButton onClick={() => loadOverviewMetrics(true)} refreshing={refreshing} disabled={refreshing} />
           <Badge className="bg-neutral-100 text-neutral-700 border-neutral-200 border text-xs">
             Role: ALUMNI_OFFICER
           </Badge>
@@ -435,11 +427,11 @@ export default function AlumniOfficerDashboard() {
               <CardContent className="h-[250px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={alumniByYear}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E5E5" />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E4DED2" />
                     <XAxis dataKey="month" tick={{ fontSize: 11 }} axisLine={false} />
                     <YAxis tick={{ fontSize: 11 }} axisLine={false} />
                     <Tooltip />
-                    <Line type="monotone" dataKey="signups" name="Registered Alumni" stroke="#F37F20" strokeWidth={2} dot={{ r: 4 }} />
+                    <Line type="monotone" dataKey="signups" name="Registered Alumni" stroke="#F95C4B" strokeWidth={2} dot={{ r: 4 }} />
                   </LineChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -453,11 +445,11 @@ export default function AlumniOfficerDashboard() {
               <CardContent className="h-[250px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={industryDistribution}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E5E5" />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E4DED2" />
                     <XAxis dataKey="industry" tick={{ fontSize: 10 }} axisLine={false} />
                     <YAxis tick={{ fontSize: 11 }} axisLine={false} />
                     <Tooltip />
-                    <Bar dataKey="count" name="Verified Alumni" fill="#3B82F6" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="count" name="Verified Alumni" fill="#000000" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>
@@ -473,11 +465,11 @@ export default function AlumniOfficerDashboard() {
               <CardContent className="h-[250px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={topCompanies} layout="vertical">
-                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#E5E5E5" />
+                    <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#E4DED2" />
                     <XAxis type="number" tick={{ fontSize: 11 }} axisLine={false} />
                     <YAxis type="category" dataKey="company" tick={{ fontSize: 10 }} axisLine={false} width={80} />
                     <Tooltip />
-                    <Bar dataKey="mentors" name="Alumni Mentors" fill="#10B981" radius={[0, 4, 4, 0]} />
+                    <Bar dataKey="mentors" name="Alumni Mentors" fill="#A79B82" radius={[0, 4, 4, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </CardContent>

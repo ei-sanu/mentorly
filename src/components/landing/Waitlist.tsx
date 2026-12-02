@@ -111,7 +111,7 @@ export default function Waitlist({ onSubmit }: WaitlistProps) {
   };
 
   return (
-    <section aria-labelledby="waitlist-heading" className="px-6 py-24" style={{ background: '#f7f7f7' }}>
+    <section aria-labelledby="waitlist-heading" className="px-6 py-24" style={{ background: '#EFEAE0' }}>
       <div className="mx-auto max-w-[720px] text-center">
         {/* Black circular logo mark. */}
         <div aria-hidden="true" className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#0a0a0a] text-[20px] font-semibold text-white">
@@ -130,7 +130,7 @@ export default function Waitlist({ onSubmit }: WaitlistProps) {
         >
           Early access to Mentorly
         </h2>
-        <p className="mx-auto mt-4 max-w-[480px] text-[15px] leading-[1.7] text-[#6b6b6b]">
+        <p className="mx-auto mt-4 max-w-[480px] text-[15px] leading-[1.7] text-[#756B58]">
           Be first in line when new mentor places open. One email when
           it&rsquo;s your turn — nothing else.
         </p>
@@ -156,7 +156,7 @@ export default function Waitlist({ onSubmit }: WaitlistProps) {
                 onChange={(e) => setEmail(e.target.value)}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={error ? 'waitlist-error' : undefined}
-                className="w-full flex-1 rounded-full bg-white px-5 py-3.5 text-[15px] text-[#111111] placeholder:text-[#9a9a9a] focus:outline-none sm:bg-transparent sm:py-3"
+                className="w-full flex-1 rounded-full bg-white px-5 py-3.5 text-[15px] text-[#111111] placeholder:text-[#98917E] focus:outline-none sm:bg-transparent sm:py-3"
               />
               <button type="submit" disabled={submitting} className="mentorly-btn-black shrink-0">
                 {submitting ? 'Joining…' : 'Join Waitlist'}
@@ -168,7 +168,7 @@ export default function Waitlist({ onSubmit }: WaitlistProps) {
               </p>
             )}
             {isLocalOnly && !error && (
-              <p className="mt-3 text-[13px] text-[#9a9a9a]">
+              <p className="mt-3 text-[13px] text-[#98917E]">
                 Stored on this device until the Mentorly waitlist endpoint is connected.
               </p>
             )}
@@ -185,7 +185,7 @@ export default function Waitlist({ onSubmit }: WaitlistProps) {
                   <Icon className="h-5 w-5" />
                 </div>
                 <h3 className="mt-4 text-[15px] font-medium text-[#111111]">{feature.title}</h3>
-                <p className="mt-2 max-w-[220px] text-[14px] leading-[1.7] text-[#6b6b6b]">{feature.body}</p>
+                <p className="mt-2 max-w-[220px] text-[14px] leading-[1.7] text-[#756B58]">{feature.body}</p>
               </div>
             );
           })}
@@ -193,7 +193,7 @@ export default function Waitlist({ onSubmit }: WaitlistProps) {
 
         {/* Mission card — only the fact line that is known is shown. */}
         <div className="mt-20 rounded-[24px] bg-white px-8 py-10 text-left shadow-[0_8px_30px_rgba(0,0,0,0.05)] sm:px-12">
-          <p className="text-[13px] font-medium uppercase tracking-[0.08em] text-[#6b6b6b]">Mission</p>
+          <p className="text-[13px] font-medium uppercase tracking-[0.08em] text-[#756B58]">Mission</p>
           <h3 className="mt-5 text-[26px] font-medium leading-[1.3] tracking-[-0.02em] text-[#111111] sm:text-[32px]">
             Mentorship every student can reach.
           </h3>

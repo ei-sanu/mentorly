@@ -6,6 +6,7 @@ import { Sidebar } from '@/components/layout/sidebar';
 import { Header } from '@/components/layout/header';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { ChatbotWidget } from '@/components/chatbot/ChatbotWidget';
+import { CommandPalette } from '@/components/search/CommandPalette';
 import { userService } from '@/services/api';
 import { useAuth } from '@/lib/mock-auth';
 
@@ -64,7 +65,7 @@ export default function AppLayout({ children }: { children?: React.ReactNode }) 
 
   if (loading) {
     return (
-      <div className="glass-theme flex min-h-screen flex-col items-center justify-center gap-4 bg-[#f2f2f2] px-4" role="status" aria-busy="true">
+      <div className="glass-theme flex min-h-screen flex-col items-center justify-center gap-4 bg-paper px-4" role="status" aria-busy="true">
         <div className="glass-panel flex w-fit items-center gap-2.5 rounded-full px-4 py-2 text-xs text-neutral-500">
           <span className="flex items-center gap-1" aria-hidden="true">
             <span className="glass-thinking-dot h-1.5 w-1.5 rounded-full bg-current" />
@@ -82,11 +83,22 @@ export default function AppLayout({ children }: { children?: React.ReactNode }) 
   }
 
   return (
-    <div className="glass-theme app-shell relative flex h-screen bg-[#f2f2f2] text-neutral-900">
+    <div className="glass-theme app-shell relative flex h-screen bg-paper text-neutral-900">
+      {/* Background depth for the glass materials (2026-12-01): a fixed
+        warm wash behind everything, so the frosted chrome above it has
+        something to refract. Purely decorative. */}
+      <div aria-hidden="true" className="app-wash" />
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="relative flex flex-1 flex-col overflow-hidden">
         <Header onMenuClick={() => setSidebarOpen(true)} />
-        <main className="flex-1 overflow-auto p-4 lg:p-6">
+        {/* Top spacing (2026-12-02): the floating header cluster fills
+          the top 56px (mobile) / 60px (lg) of this column. On lg the
+          breadcrumb rises into that band on the left, level with the
+          buttons (lg:pt-7), and its lg:mb-6 keeps page content at
+          72px — 12px clear of the cluster's bottom edge. On mobile
+          the menu button floats top-left, in the breadcrumb's own
+          space, so content starts 12px below the band (pt-[68px]). */}
+        <main className="flex-1 overflow-auto p-4 pt-[68px] lg:p-6 lg:pt-7">
           <div className="mx-auto max-w-[1400px]">
             <Breadcrumbs />
             {children}
@@ -94,6 +106,9 @@ export default function AppLayout({ children }: { children?: React.ReactNode }) 
         </main>
       </div>
       <ChatbotWidget />
+      {/* Spotlight command search (2026-12-02): mounted once,
+        beside the chatbot — in-app, signed-in users only. */}
+      <CommandPalette />
     </div>
   );
 }

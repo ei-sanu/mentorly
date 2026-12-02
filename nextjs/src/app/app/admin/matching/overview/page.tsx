@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
 import { Badge } from '@/components/ui/badge';
-import { Target, RefreshCw, AlertCircle, TrendingUp, Activity, Sparkles, Building2 } from 'lucide-react';
+import { Target, AlertCircle, TrendingUp, Activity, Sparkles, Building2 } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { adminService } from '@/services/api';
 import { useRoleGuard } from '@/lib/use-role-guard';
@@ -52,9 +52,7 @@ export default function AdminMatchingOverviewPage() {
         description="Platform-wide health of the mentor–mentee matching engine."
         icon={Target}
         actions={
-          <Button variant="outline" onClick={load} size="sm" className="rounded-xl">
-            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-          </Button>
+          <ThemedRefreshButton onClick={load} refreshing={loading} />
         }
       />
 

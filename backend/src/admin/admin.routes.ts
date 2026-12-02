@@ -12,9 +12,15 @@ import {
   SystemConfigModel,
 } from '../database/models';
 import { auditService } from '../audit/audit.service';
+import { adminUsersService } from './admin-users.service';
+import { AdminUpdateUserDto } from './dto/admin-update-user.dto';
+import { ChangeRoleDto } from './dto/change-role.dto';
+import { BanUserDto } from './dto/ban-user.dto';
+import { validateBody } from '../middleware/validate';
 import { analyticsService } from '../analytics/analytics.service';
 import type { MatchingWeights } from '../matching/matching.service';
 import { ollamaService } from '../matching/ollama.service';
+import { chatbotService } from '../chatbot/chatbot.service';
 
 const userModel = UserModel;
 const mentorProfileModel = MentorProfileModel;
@@ -38,17 +44,95 @@ adminRouter.get(
   }),
 );
 
+// ── Admin user management (2026-12-01) ─────────────────────
+// List (search / role / onboarding-status / banned filters,
+// paginated), detail, profile edit (whitelist DTO), role change,
+// ban / unban, and hard delete — all ADMIN-only, all writes through
+// adminUsersService and audit-logged there. See
+// admin-users.service.ts for the rules (role-change consistency,
+// delete cascade, self-guards).
 adminRouter.get(
   '/admin/users',
   requireAuth,
 
   requireRoles(Role.ADMIN),
   asyncHandler(async (req, res) => {
-    const users = await userModel.find().sort({ createdAt: -1 }).lean();
-    res.json({
-      success: true,
-      data: users.map((u) => ({ ...u, id: u._id.toString() })),
-    });
+    const data = await adminUsersService.listUsers(req.query as any);
+    res.json({ success: true, data });
+  }),
+);
+
+adminRouter.get(
+  '/admin/users/:id',
+  requireAuth,
+
+  requireRoles(Role.ADMIN),
+  asyncHandler(async (req, res) => {
+    const data = await adminUsersService.getUserDetail(req.params.id);
+    res.json({ success: true, data });
+  }),
+);
+
+adminRouter.patch(
+  '/admin/users/:id',
+  requireAuth,
+
+  requireRoles(Role.ADMIN),
+  validateBody(AdminUpdateUserDto),
+  asyncHandler(async (req, res) => {
+    const admin = (req as any).user;
+    const data = await adminUsersService.updateUserProfile(admin.id, req.params.id, req.body);
+    res.json({ success: true, data });
+  }),
+);
+
+adminRouter.patch(
+  '/admin/users/:id/role',
+  requireAuth,
+
+  requireRoles(Role.ADMIN),
+  validateBody(ChangeRoleDto),
+  asyncHandler(async (req, res) => {
+    const admin = (req as any).user;
+    const data = await adminUsersService.changeRole(admin.id, req.params.id, req.body.role);
+    res.json({ success: true, data });
+  }),
+);
+
+adminRouter.post(
+  '/admin/users/:id/ban',
+  requireAuth,
+
+  requireRoles(Role.ADMIN),
+  validateBody(BanUserDto),
+  asyncHandler(async (req, res) => {
+    const admin = (req as any).user;
+    const data = await adminUsersService.banUser(admin.id, req.params.id, req.body?.reason);
+    res.json({ success: true, data });
+  }),
+);
+
+adminRouter.post(
+  '/admin/users/:id/unban',
+  requireAuth,
+
+  requireRoles(Role.ADMIN),
+  asyncHandler(async (req, res) => {
+    const admin = (req as any).user;
+    const data = await adminUsersService.unbanUser(admin.id, req.params.id);
+    res.json({ success: true, data });
+  }),
+);
+
+adminRouter.delete(
+  '/admin/users/:id',
+  requireAuth,
+
+  requireRoles(Role.ADMIN),
+  asyncHandler(async (req, res) => {
+    const admin = (req as any).user;
+    const data = await adminUsersService.deleteUser(admin.id, req.params.id);
+    res.json({ success: true, data });
   }),
 );
 
@@ -232,6 +316,36 @@ adminRouter.patch(
     );
 
     res.json({ success: true, data: config.value });
+  }),
+);
+
+// Mentorly AI typing speed (2026-12-02, Siri spotlight slice): how
+// fast AI answers type out — word by word — in the chat widget and
+// the Cmd+K spotlight, in words per minute. Admin-only, like every
+// route in this router. The value is validated and persisted by
+// the chatbot service in SystemConfig (AI_TYPING_SPEED_WPM, the
+// MATCHING_WEIGHTS pattern above) and rides on GET /chatbot/status,
+// so a change takes effect on the next status read — no restart.
+adminRouter.patch(
+  '/admin/chatbot/typing-speed',
+  requireAuth,
+
+  requireRoles(Role.ADMIN),
+  asyncHandler(async (req, res) => {
+    const admin = (req as any).user;
+    const typingSpeedWpm = await chatbotService.updateTypingSpeedWpm(
+      (req.body as any)?.typingSpeedWpm,
+    );
+
+    await audit.log(
+      admin.id,
+      'UPDATE_AI_TYPING_SPEED',
+      'SystemConfig',
+      'AI_TYPING_SPEED_WPM',
+      { typingSpeedWpm },
+    );
+
+    res.json({ success: true, data: { typingSpeedWpm } });
   }),
 );
 

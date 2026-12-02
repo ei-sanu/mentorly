@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
 import { Badge } from '@/components/ui/badge';
 import {
-  Users, Search, RefreshCw, AlertCircle, ChevronLeft, ChevronRight,
+  Users, Search, AlertCircle, ChevronLeft, ChevronRight,
   GraduationCap, Briefcase, Eye, X, Mail, Phone, Building2,
   Calendar, Target, Sparkles, BookOpen, Heart, MessageSquare,
 } from 'lucide-react';
@@ -76,9 +77,7 @@ export default function PlacementStudentDirectoryPage() {
         description="Browse all registered students and their career profiles."
         icon={Users}
         actions={
-          <Button variant="outline" onClick={load} size="sm" className="rounded-xl">
-            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-          </Button>
+          <ThemedRefreshButton onClick={load} refreshing={loading} />
         }
       />
 

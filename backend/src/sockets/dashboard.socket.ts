@@ -91,9 +91,29 @@ export function attachDashboardSocket(io: Server): void {
 
       const token = authHeader.replace('Bearer ', '');
       let clerkUserId: string;
+      // Set only for mock tokens (the only branch that knows the
+      // email); the real-JWT branch below resolves by clerk id alone.
+      let email: string | undefined;
 
       if (token.startsWith('mock_token_')) {
-        clerkUserId = token.replace('mock_token_', '');
+        // Mock tokens are `mock_token_<email>_role<ROLE>` (built by
+        // chat-socket.ts getToken). Parse EXACTLY like require-auth.ts
+        // and the chat gateway: strip the `_role<ROLE>` suffix first,
+        // then the clerk id is `mock_user_<email>`. The old code kept
+        // the whole `<email>_role<ROLE>` as the clerk id, so the
+        // lookup below never matched and every mock-login dashboard
+        // socket was disconnected on connect — dashboard realtime was
+        // dead for every mock user while REST kept working.
+        const rawToken = token.replace('mock_token_', '');
+        if (rawToken.includes('_role')) {
+          const emailPart = rawToken.split('_role')[0];
+          clerkUserId = `mock_user_${emailPart}`;
+          email = emailPart;
+        } else {
+          // Canned dev identity (mock_token_mentor_1 etc.): the clerk
+          // id is the token itself, as in require-auth.ts.
+          clerkUserId = rawToken;
+        }
       } else {
         const jwksUri = process.env.CLERK_JWKS_URL;
         if (!jwksUri || !jwksUri.startsWith('https')) {
@@ -128,8 +148,16 @@ export function attachDashboardSocket(io: Server): void {
         }
       }
 
-      const user = await userModel.findOne({ clerkUserId }).lean();
+      // Same resolution as require-auth.ts: clerk id OR email, so a
+      // mock user provisioned under `mock_user_<email>` is found even
+      // if the stored clerk id ever drifts from the token-derived one.
+      const user = await userModel
+        .findOne(email ? { $or: [{ clerkUserId }, { email }] } : { clerkUserId })
+        .lean();
       if (!user) {
+        // Was a silent disconnect: nothing in the log said WHY the
+        // socket died, which is how this bug hid. Say so now.
+        logger.warn(`Dashboard WS auth: no user for clerkUserId=${clerkUserId} — disconnecting`);
         client.disconnect(true);
         return;
       }

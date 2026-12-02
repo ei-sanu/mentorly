@@ -107,7 +107,7 @@ export function RequestDetailDialog({ request, open, onClose, onAccept, onDeclin
       <div
         ref={cardRef}
         tabIndex={-1}
-        className="relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-neutral-200 bg-white p-5 shadow-xl outline-none"
+        className="glass-thick relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl p-5 outline-none"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">

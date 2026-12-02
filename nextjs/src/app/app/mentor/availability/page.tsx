@@ -3,8 +3,9 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, RefreshCw, AlertCircle, Clock, Info, Trash2, CalendarOff } from 'lucide-react';
+import { Calendar, AlertCircle, Clock, Info, Trash2, CalendarOff } from 'lucide-react';
 import { mentorService } from '@/services/api';
 import type { AvailabilitySlot, MentorLeave } from '@/types';
 import { useRoleGuard } from '@/lib/use-role-guard';
@@ -166,9 +167,7 @@ export default function MentorAvailabilityPage() {
         description="Time slots when you're available for mentorship sessions."
         icon={Calendar}
         actions={
-          <Button variant="outline" onClick={load} size="sm" className="rounded-xl">
-            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-          </Button>
+          <ThemedRefreshButton onClick={load} refreshing={loading} />
         }
       />
 

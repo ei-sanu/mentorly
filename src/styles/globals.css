@@ -3,15 +3,80 @@
 @import "./mentorly-minimal.css";
 
 @theme {
-  --color-lpu-orange: #F37F20;
-  --color-lpu-orange-hover: #D96A13;
-  --color-lpu-bg: #FCF6F5;
+  /* WW/STUDIO palette (2026-12-01): Paper #F6F4F1 / Stone #E4DED2 /
+   * Coral #F95C4B / Black #000000. Paper is the app background, Stone the
+   * secondary surface, Black the primary (text + the black pill buttons
+   * stay black), Coral the single accent — links, focus rings, active
+   * indicators, small highlights only, never large fills. */
+  --color-paper: #F6F4F1;
+  --color-stone-warm: #E4DED2;
+  --color-stone-deep: #D8CFBB; /* derived Stone tint: borders that must read on Paper */
+  --color-stone-soft: #EFEAE0; /* derived Paper/Stone midpoint: soft fills, input bg, hovers */
+  --color-coral: #F95C4B;
+  --color-coral-deep: #E74A38; /* derived Coral tint: hover/pressed on coral */
+
+  /* Legacy lpu-* token names, revalued onto the palette so every existing
+   * bg-lpu-* / text-lpu-* / border-lpu-* utility follows the new theme. */
+  --color-lpu-orange: #F95C4B;
+  --color-lpu-orange-hover: #E74A38;
+  --color-lpu-bg: #F6F4F1;
   --color-lpu-surface: #FFFFFF;
-  --color-lpu-input-bg: #F6F0ED;
-  --color-lpu-text-primary: #171717;
-  --color-lpu-text-secondary: #525252;
-  --color-lpu-text-muted: #737373;
-  --color-lpu-border: #E5E5E5;
+  --color-lpu-input-bg: #EFEAE0;
+  --color-lpu-text-primary: #171410;
+  --color-lpu-text-secondary: #5C5443;
+  --color-lpu-text-muted: #756B58;
+  --color-lpu-border: #D8CFBB;
+
+  /* Warm neutral scale (derived from Stone). Tailwind's gray, neutral,
+   * zinc and stone scales are ALL remapped to this one warm scale, so the
+   * bg-gray-* / text-neutral-* / border-zinc-* utilities used across the
+   * app warm to the palette without per-file edits. Lightness steps mirror
+   * the stock scales, preserving contrast relationships: step 500 is the
+   * small-text floor (~4.7:1 on Paper); step 400 stays caption-only. */
+  --color-gray-50: #FBF9F6;
+  --color-gray-100: #F4F0E8;
+  --color-gray-200: #E9E2D3;
+  --color-gray-300: #D8CFBB;
+  --color-gray-400: #A79B82;
+  --color-gray-500: #756B58;
+  --color-gray-600: #5C5443;
+  --color-gray-700: #463F31;
+  --color-gray-800: #29241B;
+  --color-gray-900: #171410;
+  --color-gray-950: #0C0A07;
+  --color-neutral-50: #FBF9F6;
+  --color-neutral-100: #F4F0E8;
+  --color-neutral-200: #E9E2D3;
+  --color-neutral-300: #D8CFBB;
+  --color-neutral-400: #A79B82;
+  --color-neutral-500: #756B58;
+  --color-neutral-600: #5C5443;
+  --color-neutral-700: #463F31;
+  --color-neutral-800: #29241B;
+  --color-neutral-900: #171410;
+  --color-neutral-950: #0C0A07;
+  --color-zinc-50: #FBF9F6;
+  --color-zinc-100: #F4F0E8;
+  --color-zinc-200: #E9E2D3;
+  --color-zinc-300: #D8CFBB;
+  --color-zinc-400: #A79B82;
+  --color-zinc-500: #756B58;
+  --color-zinc-600: #5C5443;
+  --color-zinc-700: #463F31;
+  --color-zinc-800: #29241B;
+  --color-zinc-900: #171410;
+  --color-zinc-950: #0C0A07;
+  --color-stone-50: #FBF9F6;
+  --color-stone-100: #F4F0E8;
+  --color-stone-200: #E9E2D3;
+  --color-stone-300: #D8CFBB;
+  --color-stone-400: #A79B82;
+  --color-stone-500: #756B58;
+  --color-stone-600: #5C5443;
+  --color-stone-700: #463F31;
+  --color-stone-800: #29241B;
+  --color-stone-900: #171410;
+  --color-stone-950: #0C0A07;
 
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
@@ -21,35 +86,113 @@
 }
 
 /*
- * Mentorly light theme (2026-11-11, white theme everywhere inside the
- * app): the home page is white, and the dashboard / onboarding / settings
- * pages now match it. The old Pulse dark glass is gone.
+ * Mentorly LIGHT GLASS theme (2026-12-01): iOS-standard materials over
+ * the WW/STUDIO palette (Paper / Stone / Coral / Black). History: the
+ * 2026-11-11 light theme retired the old Pulse dark glass and rendered
+ * these classes FLAT white; this slice brings glass back — as light
+ * materials, not dark ones. The .glass-panel / .glass-theme / .pulse-*
+ * class names are kept so existing components keep working.
  *
- * .glass-panel / .glass-theme / .pulse-* class names are kept so existing
- * components keep working, but they now render flat white cards with
- * hairline borders — not dark frosted glass. The one deliberate dark
- * surface left is the AuthModal/AuthForm iOS glass popup, which uses its
- * own .auth-glass-card class in mentorly-minimal.css and is untouched.
+ * Two material tiers, tokenised in mentorly-minimal.css (:root --glass-*):
+ *  - THICK (.glass-thick): strong blur + saturate, translucent
+ *    paper-white — floating chrome and overlays: the sidebar panel, the
+ *    floating header controls, dialogs, the chatbot panel,
+ *    dropdowns and popovers.
+ *  - THIN (.glass-thin, also .glass-panel / .pulse-card): lighter blur —
+ *    card shells, so every card inherits the material without per-page
+ *    edits. Dense content INSIDE cards (table rows, lists) stays solid
+ *    for readability and scroll performance; backdrop blur lives on
+ *    chrome, overlays and card shells only, never on repeating rows.
+ * Both tiers carry the iOS edge treatment: a hairline stone-deep border
+ * plus a subtle top inner highlight. Where backdrop-filter is
+ * unsupported — or the user prefers reduced transparency — the same
+ * classes fall back to solid fills, never transparent. The one
+ * dark-glass surface remains the AuthModal/AuthForm popup, which uses
+ * its own .auth-glass-card class in mentorly-minimal.css and is
+ * untouched.
  */
 
 .glass-panel {
-  background: #fff;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.05);
+  background: var(--glass-thin-bg);
+  -webkit-backdrop-filter: var(--glass-thin-filter);
+  backdrop-filter: var(--glass-thin-filter);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-thin-shadow), var(--glass-highlight);
 }
 
 .glass-theme .pulse-card {
-  background: #fff;
-  border-color: rgba(0, 0, 0, 0.08);
+  background: var(--glass-thin-bg);
+  -webkit-backdrop-filter: var(--glass-thin-filter);
+  backdrop-filter: var(--glass-thin-filter);
+  border-color: var(--glass-border);
   border-radius: 12px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--glass-thin-shadow), var(--glass-highlight);
 }
 
 .glass-theme .pulse-dialog {
-  background: #fff;
-  border-color: rgba(0, 0, 0, 0.08);
+  background: var(--glass-thick-bg);
+  -webkit-backdrop-filter: var(--glass-thick-filter);
+  backdrop-filter: var(--glass-thick-filter);
+  border-color: var(--glass-border);
   border-radius: 12px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--glass-thick-shadow), var(--glass-highlight);
+}
+
+.glass-thick {
+  background: var(--glass-thick-bg);
+  -webkit-backdrop-filter: var(--glass-thick-filter);
+  backdrop-filter: var(--glass-thick-filter);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-thick-shadow), var(--glass-highlight);
+}
+
+.glass-thin {
+  background: var(--glass-thin-bg);
+  -webkit-backdrop-filter: var(--glass-thin-filter);
+  backdrop-filter: var(--glass-thin-filter);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-thin-shadow), var(--glass-highlight);
+}
+
+/* The in-app header bar was retired on 2026-12-02: the header
+ * controls (role pill, bell, avatar, mobile menu) now float
+ * individually on .glass-thick — see header.tsx. */
+
+/* Fallbacks: no backdrop-filter support, or reduced transparency —
+ * every glass surface resolves to a solid fill, never transparent. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-panel, .glass-thin, .glass-thick,
+  .glass-theme .pulse-card, .glass-theme .pulse-dialog {
+    background: var(--glass-solid-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-panel, .glass-thin, .glass-thick,
+  .glass-theme .pulse-card, .glass-theme .pulse-dialog {
+    background: var(--glass-solid-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .app-wash { display: none; }
+}
+
+/* App background depth (2026-12-01): glass needs something to refract.
+ * A fixed, nearly-flat warm wash behind the app shell — Paper stays the
+ * background colour; faint radial tints of stone (and coral at a few
+ * percent) give the frost above it visible depth. Decorative only:
+ * aria-hidden, pointer-events none, painted behind all content. */
+.app-wash {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 700px at 85% -10%, rgba(249, 92, 75, 0.05), transparent 60%),
+    radial-gradient(1000px 800px at -10% 110%, rgba(228, 222, 210, 0.55), transparent 65%),
+    radial-gradient(800px 600px at 110% 100%, rgba(216, 207, 187, 0.35), transparent 60%);
 }
 
 .glass-pill-active {
@@ -58,7 +201,7 @@
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
 }
 .glass-pill-active:hover {
-  background: #f5f5f5;
+  background: #EFEAE0;
   color: #000;
 }
 
@@ -70,7 +213,7 @@
 .glass-theme .pulse-skeleton {
   position: relative;
   overflow: hidden;
-  background: rgba(0, 0, 0, 0.06);
+  background: #E9E2D3;
   animation: none;
 }
 
@@ -138,6 +281,227 @@
   .otp-tyre, .otp-label-flip, .otp-enter { animation: none; }
 }
 
+
+/* Siri spotlight (2026-12-02, CommandPalette rebuild). The
+ * command palette is a DARK surface by the user's explicit
+ * reference — the new macOS Siri search — and supersedes the
+ * light-glass panel + rainbow rim of the first command-search
+ * build (those styles are removed; nothing else used them). What
+ * remains here: the entrance animations (bar, results panel,
+ * answer sheet, Working pill), the Working pill's dotted orbit
+ * spinner, and the pill bar's luminous edge — a faint white ring,
+ * a deep soft shadow, and a whisper of the Siri colours in the
+ * glow. Under prefers-reduced-motion nothing animates: surfaces
+ * simply appear and the spinner sits still. */
+@keyframes siri-bar-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.siri-bar-in { animation: siri-bar-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes siri-panel-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.siri-panel-in { animation: siri-panel-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes siri-sheet-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.siri-sheet-in { animation: siri-sheet-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+@keyframes siri-working-in {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+.siri-working-in { animation: siri-working-in 0.2s ease-out both; }
+
+@keyframes siri-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.siri-working-spinner { animation: siri-orbit 0.9s linear infinite; }
+
+.siri-luminous {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.09),
+    0 18px 44px rgba(0, 0, 0, 0.55),
+    0 0 26px rgba(120, 160, 255, 0.10),
+    0 0 44px rgba(255, 120, 180, 0.05),
+    0 0 60px rgba(120, 255, 190, 0.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .siri-bar-in, .siri-panel-in, .siri-sheet-in, .siri-working-in, .siri-working-spinner { animation: none; }
+}
+
+/* Liquid Glass spotlight (2026-12-02, CommandPalette — Somesh's
+ * macOS Siri / Spotlight "Liquid Glass" spec, implemented as the
+ * palette's presentation + animation system). This surface only.
+ * The state machine (closed → search → working → looking →
+ * answer → closing → closed) lives in CommandPalette.tsx; the
+ * shell's width / height / border-radius are set inline per
+ * state and morph on the spring curve below, while the classes
+ * here carry the glass material, the entrance / exit blur-scale
+ * moves, the dropdown's unblur-slide, the Siri orb, the
+ * "Looking into it" shimmer, and the dictation mic's live pulse.
+ * Spec values: glass rgba(20, 22, 26, 0.62) + blur(32px)
+ * saturate(180%), 1px border rgba(255, 255, 255, 0.16), inset
+ * top highlight rgba(255, 255, 255, 0.22), deep ambient shadow;
+ * every morph on cubic-bezier(0.32, 0.72, 0, 1); the surface
+ * type stack is the Apple system stack with white primary text
+ * and muted translucent secondary text. Under
+ * prefers-reduced-motion nothing animates: states change
+ * instantly, with no blur, scale, or shimmer. */
+.lg-surface {
+  background: rgba(20, 22, 26, 0.62);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  backdrop-filter: blur(32px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 24px 70px rgba(0, 0, 0, 0.55),
+    0 4px 18px rgba(0, 0, 0, 0.35);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  color: #fff;
+}
+
+/* Focus inside the palette (2026-12-02 fix): the app's global
+ * :focus-visible rule (mentorly-minimal.css, imported above) paints a
+ * 2px coral outline on every focused element — a settled accent
+ * everywhere else, and it stays untouched. On this dark glass surface
+ * it read as a thick red border around the search box, so the
+ * palette's inputs (the search input and the answer card's follow-up
+ * input, both inside .lg-surface) take NO outline on focus: the
+ * caret and the shell itself carry the focus. Scoped to .lg-surface
+ * inputs only — buttons and every other surface keep the coral cue. */
+.lg-surface input:focus-visible {
+  outline: none;
+  outline-offset: 0;
+}
+
+/* The morphing shell: size + radius transitions on the spec's
+ * spring curve; will-change keeps the morphs on the compositor. */
+.lg-shell {
+  transition:
+    width 0.55s cubic-bezier(0.32, 0.72, 0, 1),
+    height 0.55s cubic-bezier(0.32, 0.72, 0, 1),
+    border-radius 0.55s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.3s ease,
+    filter 0.3s ease,
+    transform 0.45s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: width, height, transform, opacity, filter;
+}
+
+/* Stage 1 — opening: from blurred, lifted, and slightly small
+ * to full clarity. */
+@keyframes lg-open {
+  from { opacity: 0; filter: blur(14px); transform: translateY(-10px) scale(0.94); }
+  to { opacity: 1; filter: blur(0px); transform: translateY(0) scale(1); }
+}
+.lg-open { animation: lg-open 0.45s cubic-bezier(0.32, 0.72, 0, 1) both; }
+
+/* Stage 6 — closing: the whole stack (shell + dropdown) fades,
+ * blurs, lifts, and shrinks before the state resets. */
+@keyframes lg-close {
+  from { opacity: 1; filter: blur(0px); transform: translateY(0) scale(1); }
+  to { opacity: 0; filter: blur(14px); transform: translateY(-10px) scale(0.93); }
+}
+.lg-close { animation: lg-close 0.28s cubic-bezier(0.32, 0.72, 0, 1) both; }
+
+/* Stage 2 — the suggestions dropdown is a separate card that
+ * unblurs and slides down beneath the bar… */
+@keyframes lg-dropdown-in {
+  from { opacity: 0; filter: blur(12px); transform: translateY(-8px) scale(0.98); }
+  to { opacity: 1; filter: blur(0px); transform: translateY(0) scale(1); }
+}
+.lg-dropdown-in { animation: lg-dropdown-in 0.35s cubic-bezier(0.32, 0.72, 0, 1) both; transform-origin: top center; }
+
+/* …and blurs out, collapsing upward, when an ask is submitted. */
+@keyframes lg-dropdown-out {
+  from { opacity: 1; filter: blur(0px); transform: translateY(0) scale(1); }
+  to { opacity: 0; filter: blur(10px); transform: translateY(-8px) scale(0.98); }
+}
+.lg-dropdown-out { animation: lg-dropdown-out 0.22s cubic-bezier(0.32, 0.72, 0, 1) both; transform-origin: top center; }
+
+/* Crossfading content layers inside the shell. */
+.lg-layer { transition: opacity 0.25s ease, filter 0.25s ease; }
+
+/* Stage 5 — the answer content fades and unblurs in only after
+ * the container has (mostly) finished expanding, so no text is
+ * clipped mid-morph. */
+@keyframes lg-answer-in {
+  from { opacity: 0; filter: blur(8px); }
+  to { opacity: 1; filter: blur(0px); }
+}
+.lg-answer-in { animation: lg-answer-in 0.4s ease 0.3s both; }
+
+/* Stages 3–4 — the glowing Siri orb: a spinning conic disc with
+ * a soft colour glow, breathing gently via its wrapper. */
+@keyframes lg-orb-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.lg-orb {
+  background: conic-gradient(from 0deg, #5ac8fa, #bf5af2, #ff6482, #ffd60a, #32d74b, #5ac8fa);
+  filter: blur(0.4px) drop-shadow(0 0 6px rgba(150, 130, 255, 0.65));
+  animation: lg-orb-spin 2.2s linear infinite;
+}
+@keyframes lg-orb-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+}
+.lg-orb-wrap { animation: lg-orb-pulse 1.6s ease-in-out infinite; }
+
+/* Stage 4 — the "Looking into it" label shimmers. */
+@keyframes lg-shimmer {
+  from { background-position: 200% center; }
+  to { background-position: -200% center; }
+}
+.lg-shimmer {
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0.5) 40%, #ffffff 50%, rgba(255, 255, 255, 0.5) 60%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: lg-shimmer 1.6s linear infinite;
+}
+
+/* The segmented [Search | Ask AI] control at the dropdown's top. */
+.lg-segmented {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.lg-segmented button {
+  color: rgba(255, 255, 255, 0.55);
+  transition: background 0.25s cubic-bezier(0.32, 0.72, 0, 1), color 0.25s ease, box-shadow 0.25s ease;
+}
+.lg-segmented button[data-active="true"] {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* Dictation live state: the mic button pulses red while the
+ * browser is listening. */
+@keyframes lg-mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 69, 58, 0.45); }
+  50% { box-shadow: 0 0 0 6px rgba(255, 69, 58, 0); }
+}
+.lg-mic-live {
+  background: rgba(255, 69, 58, 0.9);
+  color: #fff;
+  animation: lg-mic-pulse 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-shell { transition: none; }
+  .lg-open, .lg-close, .lg-dropdown-in, .lg-dropdown-out, .lg-answer-in,
+  .lg-orb, .lg-orb-wrap, .lg-shimmer, .lg-mic-live { animation: none; }
+  .lg-shimmer { color: rgba(255, 255, 255, 0.78); }
+}
+
 @layer base {
   body {
     @apply bg-lpu-bg text-lpu-text-primary antialiased;
@@ -172,13 +536,17 @@
  * page. Only the exceptions that must stay white-on-dark-adjacent remain
  * (white pills, logo pills), plus two narrow fixes:
  *  - focus:ring-white on OnboardingPage inputs rendered an invisible
- *    white focus ring on white inputs; it now rings near-black.
+ *    white focus ring on white inputs; it now rings coral (the palette
+ *    accent, 2026-12-01 — was near-black before the palette change).
  *  - the onboarding stepper is a solid dark pill by design (black pill on
  *    a white page is in-family); its classes are outside any override
  *    list, so it renders identically with or without .app-shell.
  */
-.app-shell { background: #f2f2f2; color: #111; }
-.app-shell .focus\:ring-white:focus { --tw-ring-color: #111; }
+/* Transparent (2026-12-01): the shell paints no background of its own —
+ * the body's Paper shows through, with the fixed .app-wash depth layer
+ * (inserted by the app layout) refracting behind the glass surfaces. */
+.app-shell { background: transparent; color: #171410; }
+.app-shell .focus\:ring-white:focus { --tw-ring-color: #F95C4B; }
 /* Exceptions — these stay white, by design. */
 .app-shell .glass-pill-active { background: #fff; color: #000; }
 .app-shell .logo-pill { background: #fff; }

@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { BarChart3, RefreshCw, AlertCircle, Users, Briefcase, CheckCircle2, Activity } from 'lucide-react';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
+import { BarChart3, AlertCircle, Users, Briefcase, CheckCircle2, Activity } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, BarChart, Bar, Cell } from 'recharts';
 import { adminService } from '@/services/api';
 import { useRoleGuard } from '@/lib/use-role-guard';
@@ -43,9 +43,7 @@ export default function AdminAnalyticsPage() {
         description="Real-time health, growth, and engagement metrics across MentorConnect."
         icon={BarChart3}
         actions={
-          <Button variant="outline" onClick={load} size="sm" className="rounded-xl">
-            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-          </Button>
+          <ThemedRefreshButton onClick={load} refreshing={loading} />
         }
       />
 

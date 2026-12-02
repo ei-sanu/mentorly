@@ -6,6 +6,7 @@ import { createApp } from './app';
 import { connectDatabase } from './database/models';
 import { attachChatSocket } from './sockets/chat.socket';
 import { attachDashboardSocket } from './sockets/dashboard.socket';
+import { attachTalksSocket } from './sockets/talks.socket';
 import { jobsService } from './jobs/jobs.service';
 import { Logger } from './common/logger';
 
@@ -30,7 +31,8 @@ async function bootstrap() {
   });
   attachChatSocket(io);
   attachDashboardSocket(io);
-  logger.log(`Socket.IO ready (namespaces: /chat, /dashboard) — frontend: ${frontendUrl}`);
+  attachTalksSocket(io);
+  logger.log(`Socket.IO ready (namespaces: /chat, /dashboard, /talks) — frontend: ${frontendUrl}`);
 
   // Background queues/workers (in-process, no Redis) + scheduled jobs
   await jobsService.onModuleInit();

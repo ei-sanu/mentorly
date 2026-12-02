@@ -19,12 +19,17 @@
 // is never lost silently.
 //
 // 2026-11-21, chatbot typewriter slice: the newest assistant reply
-// types out character by character (one char every
-// TYPEWRITER_INTERVAL_MS, frontend-only reveal of the already-received
-// reply — the backend stays non-streaming). Older replies render in
-// full immediately. Clicking the reply (or the message list) shows the
-// full text at once. The engine line no longer names the model id —
-// it reads "AI engine: Mentorly" (2026-11-21).
+// types out as a frontend-only reveal of the already-received reply.
+// 2026-12-02, Siri spotlight slice: the reveal is now WORD BY WORD
+// (one word per tick) at the platform's typing speed — words per
+// minute from GET /chatbot/status (typingSpeedWpm, an admin-set
+// platform setting, default 500 WPM), the same reveal the Cmd+K
+// spotlight answer sheet uses, so Mentorly AI types one consistent
+// way everywhere. Older replies render in full immediately.
+// Clicking the reply (or the message list) shows the full text at
+// once, and under prefers-reduced-motion a reply is shown in full
+// immediately (the reveal never starts). The engine line no longer
+// names the model id — it reads "AI engine: Mentorly" (2026-11-21).
 //
 // 2026-11-21, chatbot access + lag slice: the reply now streams in
 // over POST /chatbot/chat/stream (SSE tokens via
@@ -35,14 +40,24 @@
 // whole 1–2s round trip. A just-sent user bubble rises out of the
 // composer (chatbot-send-rise keyframe, disabled under
 // prefers-reduced-motion).
+//
+// 2026-11-30, chatbot actions slice: when the user asks the chat to
+// change their own profile, the stream carries `action` events. An
+// "applying" event shows a loader row — spinner + "Updating your
+// profile…" — in place of the thinking dots until the final action
+// event (done / failed / clarify) arrives; the confirmation then
+// streams in as the normal assistant reply (typewriter as usual).
+// The loader is also cleared whenever the send settles, so it can
+// never get stuck on screen after an error.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { MessageSquare, Send, X } from 'lucide-react';
+import { Loader2, MessageSquare, Send, X } from 'lucide-react';
 import { chatbotService, type ChatbotHistoryItem } from '@/services/api';
 import {
-  TYPEWRITER_INTERVAL_MS,
+  DEFAULT_TYPING_SPEED_WPM,
   isTypingComplete,
   isTypingMessage,
   nextTypedLength,
+  typingIntervalMs,
   visibleReplyText,
 } from '@/lib/typewriter';
 
@@ -79,12 +94,33 @@ export function ChatbotWidget() {
   // time — the newest assistant reply.
   const [typingId, setTypingId] = useState<number | null>(null);
   const [typedLength, setTypedLength] = useState(0);
+  // Typing speed (2026-12-02): words per minute for the word-by-word
+  // reveal, from the status read below. Starts at the default and is
+  // replaced when the status lands; a failed read simply keeps the
+  // default — the setting never blocks an answer.
+  const [typingWpm, setTypingWpm] = useState(DEFAULT_TYPING_SPEED_WPM);
+  // prefers-reduced-motion, read once on mount: when true, replies
+  // are shown in full immediately and the reveal never starts.
+  const reducedMotionRef = useRef(false);
+  useEffect(() => {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      reducedMotionRef.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+  }, []);
   // Send animation (2026-11-21): id of the just-sent user bubble so
   // only that one rises out of the composer; cleared ~350ms later
   // (just after the 280ms animation). Re-renders never re-trigger it
   // because the class is keyed on this id, not on the message list.
   const [sentAnimId, setSentAnimId] = useState<number | null>(null);
   const sentAnimTimerRef = useRef<number | null>(null);
+  // Profile action (2026-11-30): true between the stream's
+  // "applying" action event and its final outcome event — the
+  // loader row shows while it is true. Platform actions (Slice 1,
+  // 2026-11-30) ride the same events; their "applying" event
+  // carries its own loader text in `label`, kept in actionLabel
+  // (the profile line stays the default when no label arrives).
+  const [actionApplying, setActionApplying] = useState(false);
+  const [actionLabel, setActionLabel] = useState('Updating your profile…');
   const listRef = useRef<HTMLDivElement>(null);
 
   // Never leave the animation-clear timer running after unmount.
@@ -105,6 +141,9 @@ export function ChatbotWidget() {
     chatbotService
       .getStatus()
       .then((status) => {
+        if (typeof status.typingSpeedWpm === 'number') {
+          setTypingWpm(status.typingSpeedWpm);
+        }
         if (status.available && status.enabled) {
           setEngineLine('AI engine: Mentorly');
         } else if (!status.enabled) {
@@ -120,15 +159,16 @@ export function ChatbotWidget() {
 
   const typingMessage = messages.find((m) => m.id === typingId) ?? null;
 
-  // Typewriter: reveal the newest assistant reply one character at a
-  // time. A timeout chain (not an interval) so each tick schedules
-  // exactly one more character; cleanup on unmount / message change.
-  // With streaming, the reply's content grows token by token while it
-  // types — nextTypedLength caps at the current content length, so the
-  // reveal simply continues as more content arrives. The thinking
-  // dots show while `pending` is true and no reply has started yet,
-  // and stop the moment the first token arrives — the first character
-  // appears one tick later.
+  // Typewriter: reveal the newest assistant reply one WORD at a
+  // time, at the platform typing speed (typingIntervalMs from the
+  // status WPM). A timeout chain (not an interval) so each tick
+  // schedules exactly one more word; cleanup on unmount / message
+  // change. With streaming, the reply's content grows token by
+  // token while it types — nextTypedLength caps at the current
+  // content length, so the reveal simply continues as more content
+  // arrives. The thinking dots show while `pending` is true and no
+  // reply has started yet, and stop the moment the first token
+  // arrives — the first word appears one tick later.
   useEffect(() => {
     if (!typingMessage) return;
     if (isTypingComplete(typedLength, typingMessage.content.length)) {
@@ -136,10 +176,22 @@ export function ChatbotWidget() {
       return;
     }
     const timer = window.setTimeout(() => {
-      setTypedLength((n) => nextTypedLength(n, typingMessage.content.length));
-    }, TYPEWRITER_INTERVAL_MS);
+      setTypedLength((n) => nextTypedLength(n, typingMessage.content));
+    }, typingIntervalMs(typingWpm));
     return () => window.clearTimeout(timer);
-  }, [typingMessage, typedLength]);
+  }, [typingMessage, typedLength, typingWpm]);
+
+  // Start the reveal on a freshly arrived reply — unless the user
+  // prefers reduced motion, in which case the reply simply renders
+  // in full (typingId stays null, so visibleReplyText shows it all).
+  function startTyping(id: number) {
+    if (reducedMotionRef.current) {
+      setTypingId(null);
+      return;
+    }
+    setTypingId(id);
+    setTypedLength(0);
+  }
 
   // Finish the in-progress typing instantly: show the full reply.
   // No-op when nothing is typing.
@@ -155,7 +207,7 @@ export function ChatbotWidget() {
   useEffect(() => {
     const list = listRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, [messages, pending, open, typedLength]);
+  }, [messages, pending, open, typedLength, actionApplying]);
 
   const canSend = !pending && input.trim().length > 0;
 
@@ -205,8 +257,8 @@ export function ChatbotWidget() {
           if (assistantId === null) {
             // First token: append the assistant message (empty, then
             // tokens fill it) and start the typewriter on it. The
-            // existing typewriter reveals the growing content at
-            // 15ms/char and finishes the rest after the stream ends.
+            // typewriter reveals the growing content word by word
+            // and finishes the rest after the stream ends.
             const assistantMessage: ChatMessage = {
               id: nextMessageId++,
               role: 'assistant',
@@ -214,13 +266,26 @@ export function ChatbotWidget() {
             };
             assistantId = assistantMessage.id;
             setMessages((prev) => [...prev, assistantMessage]);
-            setTypingId(assistantMessage.id);
-            setTypedLength(0);
+            startTyping(assistantMessage.id);
           }
           const id = assistantId;
           setMessages((prev) =>
             prev.map((m) => (m.id === id ? { ...m, content: m.content + token } : m)),
           );
+        },
+        // Action events (2026-11-30): "applying" turns the loader
+        // row on — with the event's own label when it carries one
+        // (platform actions), the profile line otherwise; the
+        // final outcome event turns it off again — the
+        // confirmation text itself arrives as normal tokens.
+        onAction: (action) => {
+          if (action.status === 'applying') {
+            setActionLabel(
+              action.label ||
+                (action.type === 'profile_update' ? 'Updating your profile…' : 'Working on it…'),
+            );
+          }
+          setActionApplying(action.status === 'applying');
         },
       });
       if (assistantId !== null) {
@@ -245,8 +310,7 @@ export function ChatbotWidget() {
           aiAvailable: data.aiAvailable,
         };
         setMessages((prev) => [...prev, assistantMessage]);
-        setTypingId(assistantMessage.id);
-        setTypedLength(0);
+        startTyping(assistantMessage.id);
       }
     } catch (err) {
       if (!sawToken && assistantId === null) {
@@ -263,8 +327,7 @@ export function ChatbotWidget() {
             aiAvailable: data.aiAvailable,
           };
           setMessages((prev) => [...prev, assistantMessage]);
-          setTypingId(assistantMessage.id);
-          setTypedLength(0);
+          startTyping(assistantMessage.id);
         } catch (fallbackErr) {
           // Total failure before any reply: restore the typed text
           // into the input AND remove the just-appended user message,
@@ -287,6 +350,9 @@ export function ChatbotWidget() {
       }
     } finally {
       setPending(false);
+      // The loader never outlives its send — even if the stream
+      // errored between the action events, it clears here.
+      setActionApplying(false);
     }
   }
 
@@ -296,7 +362,7 @@ export function ChatbotWidget() {
         <div
           role="dialog"
           aria-label="Mentorly AI chat"
-          className="fixed bottom-24 right-4 z-50 flex h-[560px] max-h-[70vh] w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-lpu-border bg-white shadow-xl"
+          className="glass-thick fixed bottom-24 right-4 z-50 flex h-[560px] max-h-[70vh] w-[380px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl"
         >
           {/* Send animation (2026-11-21, iMessage-style): the just-sent
               user bubble rises out of the composer instead of just
@@ -386,8 +452,9 @@ export function ChatbotWidget() {
                 {/* Thinking dots show ONLY while no reply has started
                     yet — once the first stream token arrives the
                     typewriter takes over, so the dots must not linger
-                    beside the typing reply. */}
-                {pending && typingId === null && (
+                    beside the typing reply. While a profile action is
+                    applying, the loader row below replaces the dots. */}
+                {pending && typingId === null && !actionApplying && (
                   <div className="flex justify-start">
                     <div
                       role="status"
@@ -400,6 +467,29 @@ export function ChatbotWidget() {
                         <span className="h-2 w-2 animate-bounce rounded-full bg-neutral-900" />
                       </span>
                       <span className="text-sm text-neutral-500">Mentorly AI is thinking…</span>
+                    </div>
+                  </div>
+                )}
+                {/* Action loader (2026-11-30): shown while the
+                    backend applies a change the user asked for in
+                    chat — from the "applying" action event until
+                    the outcome event / send settle. The text is
+                    the applying event's own label: "Updating your
+                    profile…" for profile changes, the action's own
+                    line ("Adding your calendar note…") for
+                    platform actions. */}
+                {actionApplying && (
+                  <div className="flex justify-start">
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="flex items-center gap-2 rounded-2xl border border-lpu-border bg-white px-4 py-2"
+                    >
+                      <Loader2
+                        className="h-4 w-4 animate-spin text-neutral-900"
+                        aria-hidden="true"
+                      />
+                      <span className="text-sm text-neutral-500">{actionLabel}</span>
                     </div>
                   </div>
                 )}
@@ -417,12 +507,12 @@ export function ChatbotWidget() {
                 placeholder="Ask about your mentorship…"
                 aria-label="Message Mentorly AI"
                 disabled={pending}
-                className="min-w-0 flex-1 rounded-full border border-lpu-border bg-white px-4 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none disabled:bg-neutral-50"
+                className="min-w-0 flex-1 rounded-full border border-lpu-border bg-white px-4 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:border-coral focus:outline-none disabled:bg-neutral-50"
               />
               <button
                 type="submit"
                 disabled={!canSend}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-coral px-4 py-2 text-sm font-semibold text-black hover:bg-coral-deep disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Send className="h-4 w-4" />
                 Send

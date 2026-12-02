@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { userService } from '@/services/api';
 import { Button } from '@/components/ui/button';
-import { Clock, ShieldAlert, Check, CheckCircle, HelpCircle, RefreshCw } from 'lucide-react';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
+import { Clock, ShieldAlert, Check, CheckCircle, HelpCircle } from 'lucide-react';
 import { useAuth } from '@/lib/mock-auth';
 
 /**
@@ -286,15 +287,7 @@ export default function OnboardingStatusPage() {
                 )}
                 <p>Refreshes automatically every minute.</p>
               </div>
-              <Button
-                onClick={() => checkStatus({ forceRefresh: true, background: true })}
-                disabled={refreshing}
-                variant="ghost"
-                className="h-8 px-2 text-sm font-medium text-neutral-900 hover:bg-[#f5f1e6]"
-              >
-                <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-                {refreshing ? 'Checking…' : 'Refresh'}
-              </Button>
+              <ThemedRefreshButton onClick={() => checkStatus({ forceRefresh: true, background: true })} refreshing={refreshing} disabled={refreshing} refreshingLabel="Checking…" />
             </div>
 
             <div className="flex items-center justify-center gap-1">

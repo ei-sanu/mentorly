@@ -41,6 +41,8 @@ const ENTITY_METADATA_KEYS: { key: string; entityType: string }[] = [
   { key: 'goalId', entityType: 'goal' },
   { key: 'verificationId', entityType: 'verification' },
   { key: 'applicantId', entityType: 'verification' },
+  { key: 'talkId', entityType: 'talk' },
+  { key: 'questionId', entityType: 'question' },
 ];
 
 /** Entity reference from the metadata a caller already stored, if any. */
@@ -188,6 +190,58 @@ export function deriveNotificationLink(input: NotificationLinkInput): string | u
       return '/app/admin/verification';
     case 'OPPORTUNITY':
       return '/app/placement-officer/opportunities';
+    case 'PROGRAMME_JOINED':
+      // (2026-11-30, Programme Slice 4) Someone joined a programme
+      // the receiver organises — land them on their Programmes
+      // manage page, where the member lists live.
+      if (role === 'PLACEMENT_OFFICER') return '/app/placement-officer/programmes';
+      if (role === 'ADMIN') return '/app/admin/programmes';
+      return undefined;
+    case 'TALK_RSVP_RECEIVED':
+    case 'TALK_RSVP_CONFIRMED':
+    case 'TALK_WAITLISTED':
+    case 'TALK_PROMOTED':
+    case 'TALK_CANCELLED':
+    // (2026-12-01, Live Talks Room) The AI summary of a talk's
+    // live room lands on the same talk detail page.
+    case 'TALK_SUMMARY_READY': {
+      // (2026-11-30, Programme Slice 5) Talk rows land on the
+      // talk's own detail page under the receiver's role area —
+      // every role that can receive one (student attendee, or a
+      // mentor / placement-officer / admin host) has the same
+      // /app/<slug>/talks/:id route.
+      const talkId =
+        metadata && typeof metadata === 'object' && typeof metadata.talkId === 'string'
+          ? metadata.talkId
+          : undefined;
+      if (slug && talkId) return `/app/${slug}/talks/${talkId}`;
+      return slug ? `/app/${slug}/talks` : undefined;
+    }
+    case 'KUDOS_RECEIVED':
+      // (2026-11-30, Programme Slice 5) Kudos live on the
+      // mentor's own profile page, where the received list and
+      // the hide switch are.
+      return '/app/mentor/profile';
+    case 'QA_ANSWER':
+    case 'QA_ANSWER_ACCEPTED': {
+      // (2026-11-30, Programme Slice 6) Q&A rows land on the
+      // question itself, under the receiver's own role area —
+      // but only for the roles whose area has the board
+      // (student / mentor / placement-officer / admin, the
+      // talks precedent). Anyone else's row stays link-less
+      // rather than pointing at a page that does not exist.
+      const questionId =
+        metadata && typeof metadata === 'object' && typeof metadata.questionId === 'string'
+          ? metadata.questionId
+          : undefined;
+      if (
+        questionId &&
+        (role === 'STUDENT' || role === 'MENTOR' || role === 'PLACEMENT_OFFICER' || role === 'ADMIN')
+      ) {
+        return `/app/${slug}/qa/${questionId}`;
+      }
+      return undefined;
+    }
     default:
       return undefined;
   }

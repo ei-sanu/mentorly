@@ -29,6 +29,19 @@ import { MentoringArea, MentoringAreaSchema, MentoringAreaDocument } from './sch
 import { Opportunity, OpportunitySchema, OpportunityDocument } from './schemas/opportunity.schema';
 import { OpportunityApplication, OpportunityApplicationSchema, OpportunityApplicationDocument } from './schemas/opportunity-application.schema';
 import { PlacementApplication, PlacementApplicationSchema, PlacementApplicationDocument } from './schemas/placement-application.schema';
+import { Programme, ProgrammeSchema, ProgrammeDocument } from './schemas/programme.schema';
+import { ProgrammeEnrolment, ProgrammeEnrolmentSchema, ProgrammeEnrolmentDocument } from './schemas/programme-enrolment.schema';
+import { Talk, TalkSchema, TalkDocument } from './schemas/talk.schema';
+import { TalkRsvp, TalkRsvpSchema, TalkRsvpDocument } from './schemas/talk-rsvp.schema';
+import { TalkMessage, TalkMessageSchema, TalkMessageDocument } from './schemas/talk-message.schema';
+import { Kudos, KudosSchema, KudosDocument } from './schemas/kudos.schema';
+import { QaQuestion, QaQuestionSchema, QaQuestionDocument } from './schemas/qa-question.schema';
+import { QaAnswer, QaAnswerSchema, QaAnswerDocument } from './schemas/qa-answer.schema';
+import { QaHelpfulVote, QaHelpfulVoteSchema, QaHelpfulVoteDocument } from './schemas/qa-helpful-vote.schema';
+import { SessionBrief, SessionBriefSchema, SessionBriefDocument } from './schemas/session-brief.schema';
+import { SessionWrapUp, SessionWrapUpSchema, SessionWrapUpDocument } from './schemas/session-wrapup.schema';
+import { SessionScorecard, SessionScorecardSchema, SessionScorecardDocument } from './schemas/session-scorecard.schema';
+import { SkillRoadmap, SkillRoadmapSchema, SkillRoadmapDocument } from './schemas/skill-roadmap.schema';
 
 /**
  * Central mongoose model registry — replaces @nestjs/mongoose's
@@ -61,6 +74,19 @@ export const MentoringAreaModel = mongoose.model<MentoringArea>('MentoringArea',
 export const OpportunityModel = mongoose.model<Opportunity>('Opportunity', OpportunitySchema);
 export const OpportunityApplicationModel = mongoose.model<OpportunityApplication>('OpportunityApplication', OpportunityApplicationSchema);
 export const PlacementApplicationModel = mongoose.model<PlacementApplication>('PlacementApplication', PlacementApplicationSchema);
+export const ProgrammeModel = mongoose.model<Programme>('Programme', ProgrammeSchema);
+export const ProgrammeEnrolmentModel = mongoose.model<ProgrammeEnrolment>('ProgrammeEnrolment', ProgrammeEnrolmentSchema);
+export const TalkModel = mongoose.model<Talk>('Talk', TalkSchema);
+export const TalkRsvpModel = mongoose.model<TalkRsvp>('TalkRsvp', TalkRsvpSchema);
+export const TalkMessageModel = mongoose.model<TalkMessage>('TalkMessage', TalkMessageSchema);
+export const KudosModel = mongoose.model<Kudos>('Kudos', KudosSchema);
+export const QaQuestionModel = mongoose.model<QaQuestion>('QaQuestion', QaQuestionSchema);
+export const QaAnswerModel = mongoose.model<QaAnswer>('QaAnswer', QaAnswerSchema);
+export const QaHelpfulVoteModel = mongoose.model<QaHelpfulVote>('QaHelpfulVote', QaHelpfulVoteSchema);
+export const SessionBriefModel = mongoose.model<SessionBrief>('SessionBrief', SessionBriefSchema);
+export const SessionWrapUpModel = mongoose.model<SessionWrapUp>('SessionWrapUp', SessionWrapUpSchema);
+export const SessionScorecardModel = mongoose.model<SessionScorecard>('SessionScorecard', SessionScorecardSchema);
+export const SkillRoadmapModel = mongoose.model<SkillRoadmap>('SkillRoadmap', SkillRoadmapSchema);
 
 export async function connectDatabase(): Promise<void> {
   const uri = process.env.DATABASE_URL || 'mongodb://localhost:27017/mentorconnect';

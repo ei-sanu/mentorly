@@ -1,16 +1,17 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-// Mentorly light card (2026-11-11, white theme): a flat white card with a
-// hairline border and dark text, matching the home page. The old dark
-// glass is gone from globals.css; the `glass-panel` class name is kept so
-// existing markup keeps working.
+// Mentorly card (2026-12-01, light glass theme): the THIN iOS material —
+// translucent white with a light blur, a hairline stone border and dark
+// text. The material itself lives in globals.css (.glass-thin /
+// .glass-panel, tokenised as --glass-* in mentorly-minimal.css); both
+// class names are kept so existing markup keeps working.
 const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
       className={cn(
-        "glass-panel rounded-lg text-neutral-900",
+        "glass-panel glass-thin rounded-lg text-neutral-900",
         className
       )}
       {...props}

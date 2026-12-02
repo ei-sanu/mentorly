@@ -81,7 +81,7 @@ export default function MinimalAbout({ avatarSrc, backHref }: MinimalAboutProps)
           ) : (
             <div
               aria-hidden="true"
-              className="flex h-[88px] w-[88px] items-center justify-center rounded-full bg-[#d9d9d9] text-[32px] font-medium text-[#555555]"
+              className="flex h-[88px] w-[88px] items-center justify-center rounded-full bg-[#E4DED2] text-[32px] font-medium text-[#5C5443]"
             >
               M
             </div>
@@ -95,7 +95,7 @@ export default function MinimalAbout({ avatarSrc, backHref }: MinimalAboutProps)
           className="mx-auto mt-10 max-w-[720px] text-[40px] font-normal leading-[1.15] tracking-[-0.02em] text-[#111111] sm:text-[56px]"
         >
           Alumni mentorship,{' '}
-          <Users className="inline h-[0.9em] w-[0.9em] align-[-0.08em] text-[#555555]" aria-hidden="true" />{' '}
+          <Users className="inline h-[0.9em] w-[0.9em] align-[-0.08em] text-[#5C5443]" aria-hidden="true" />{' '}
           made simple.
         </h2>
 
@@ -150,7 +150,7 @@ export default function MinimalAbout({ avatarSrc, backHref }: MinimalAboutProps)
           <p className="mt-6">That is the whole idea. No feeds, no noise — just one student, one alumnus, and a clear next step.</p>
 
           <p className="mt-10 text-[#111111]">Let&rsquo;s connect</p>
-          <p className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[14px] text-[#6b6b6b]">
+          <p className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-[14px] text-[#756B58]">
             <Link href="/login" className="inline-flex items-center gap-1">
               Get started <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>

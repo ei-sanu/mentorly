@@ -4,8 +4,9 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
 import { Badge } from '@/components/ui/badge';
-import { Bell, CheckCheck, RefreshCw, Inbox, AlertCircle, Calendar, CheckCircle2, XCircle, UserPlus, Briefcase, MessageSquare, ArrowUpRight, ShieldAlert, Target } from 'lucide-react';
+import { Bell, CheckCheck, Inbox, AlertCircle, Calendar, CheckCircle2, XCircle, UserPlus, Briefcase, MessageSquare, ArrowUpRight, ShieldAlert, Target } from 'lucide-react';
 import { notificationService } from '@/services/api';
 import { useRoleGuard } from '@/lib/use-role-guard';
 import { PageHeader, PageLoader, PageEmptyState } from '@/components/dashboard/page-primitives';
@@ -155,9 +156,7 @@ export function NotificationsPage({ allowedRoles }: { allowedRoles: string[] }) 
         icon={Bell}
         actions={
           <>
-            <Button variant="outline" onClick={load} className="rounded-xl" size="sm">
-              <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-            </Button>
+            <ThemedRefreshButton onClick={load} refreshing={loading} />
             {unreadCount > 0 && (
               <Button onClick={handleMarkAllRead} className="bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl" size="sm">
                 <CheckCheck className="h-4 w-4 mr-2" /> Mark all read ({unreadCount})

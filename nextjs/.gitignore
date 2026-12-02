@@ -12,3 +12,6 @@ out/
 # misc
 .DS_Store
 *.pem
+
+# clerk configuration (can include secrets)
+/.clerk/

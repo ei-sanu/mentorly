@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -14,6 +14,7 @@ import {
   UserCircle,
   GraduationCap,
   Calendar,
+  Layers,
   CheckSquare,
   Award,
   ShieldAlert,
@@ -26,6 +27,9 @@ import {
   UserCheck,
   Search,
   X,
+  Mic,
+  HelpCircle,
+  Map,
   type LucideIcon,
 } from 'lucide-react';
 import { useUser } from '@/lib/mock-auth';
@@ -42,19 +46,11 @@ export function Sidebar({ open, onClose }: { open?: boolean; onClose?: () => voi
   const pathname = usePathname();
   const { user } = useUser();
   const [query, setQuery] = useState('');
-  const searchRef = useRef<HTMLInputElement>(null);
 
-  // Pulse ⌘K: focus the nav search from anywhere in the dashboard.
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        searchRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, []);
+  // ⌘K / Ctrl+K used to focus this nav search (Pulse). It now
+  // belongs to the Spotlight command palette (2026-12-02),
+  // which owns the shortcut alone — this input stays a plain
+  // click-and-type nav filter.
 
   if (!user) return null;
 
@@ -66,6 +62,11 @@ export function Sidebar({ open, onClose }: { open?: boolean; onClose?: () => voi
       { title: 'Find Mentors', href: '/app/student/mentors', icon: Users },
       { title: 'My Requests', href: '/app/student/requests', icon: Briefcase },
       { title: 'My Mentorships', href: '/app/student/mentorships', icon: GraduationCap },
+      { title: 'Placements', href: '/app/student/placements', icon: Target },
+      { title: 'Programmes', href: '/app/student/programmes', icon: Layers },
+      { title: 'Talks', href: '/app/student/talks', icon: Mic },
+      { title: 'Q&A Board', href: '/app/student/qa', icon: HelpCircle },
+      { title: 'Roadmap', href: '/app/student/roadmap', icon: Map },
       { title: 'Messages', href: '/app/student/messages', icon: MessageSquare },
       { title: 'Notifications', href: '/app/student/notifications', icon: Bell },
       { title: 'Calendar', href: '/app/student/calendar', icon: Calendar },
@@ -77,6 +78,9 @@ export function Sidebar({ open, onClose }: { open?: boolean; onClose?: () => voi
       { title: 'Dashboard', href: '/app/mentor/dashboard', icon: LayoutDashboard },
       { title: 'Requests', href: '/app/mentor/requests', icon: Briefcase },
       { title: 'My Mentees', href: '/app/mentor/mentees', icon: Users },
+      { title: 'Programmes', href: '/app/mentor/programmes', icon: Layers },
+      { title: 'Talks', href: '/app/mentor/talks', icon: Mic },
+      { title: 'Q&A Board', href: '/app/mentor/qa', icon: HelpCircle },
       { title: 'Availability', href: '/app/mentor/availability', icon: Calendar },
       { title: 'Capacity', href: '/app/mentor/capacity', icon: CheckSquare },
       { title: 'Messages', href: '/app/mentor/messages', icon: MessageSquare },
@@ -92,6 +96,9 @@ export function Sidebar({ open, onClose }: { open?: boolean; onClose?: () => voi
       { title: 'Verification', href: '/app/admin/verification', icon: ShieldAlert },
       { title: 'Mentorship', href: '/app/admin/mentorships', icon: FileText, matchPrefixes: ['/app/admin/mentorships'] },
       { title: 'AI Matching', href: '/app/admin/matching', icon: Target, matchPrefixes: ['/app/admin/matching'] },
+      { title: 'Programmes', href: '/app/admin/programmes', icon: Layers, matchPrefixes: ['/app/admin/programmes'] },
+      { title: 'Talks', href: '/app/admin/talks', icon: Mic, matchPrefixes: ['/app/admin/talks'] },
+      { title: 'Q&A Board', href: '/app/admin/qa', icon: HelpCircle, matchPrefixes: ['/app/admin/qa'] },
       { title: 'Analytics', href: '/app/admin/analytics', icon: BarChart3 },
       { title: 'Notifications', href: '/app/admin/notifications', icon: Bell },
       { title: 'Audit Logs', href: '/app/admin/audit-logs', icon: ClipboardList },
@@ -111,6 +118,9 @@ export function Sidebar({ open, onClose }: { open?: boolean; onClose?: () => voi
       { title: 'Students', href: '/app/placement-officer/students', icon: Users, matchPrefixes: ['/app/placement-officer/directory', '/app/placement-officer/readiness', '/app/placement-officer/skill-gaps'] },
       { title: 'Opportunities', href: '/app/placement-officer/opportunities', icon: Briefcase, matchPrefixes: ['/app/placement-officer/opportunities'] },
       { title: 'Placements', href: '/app/placement-officer/placements', icon: FileText, matchPrefixes: ['/app/placement-officer/placements'] },
+      { title: 'Programmes', href: '/app/placement-officer/programmes', icon: Layers, matchPrefixes: ['/app/placement-officer/programmes'] },
+      { title: 'Talks', href: '/app/placement-officer/talks', icon: Mic, matchPrefixes: ['/app/placement-officer/talks'] },
+      { title: 'Q&A Board', href: '/app/placement-officer/qa', icon: HelpCircle, matchPrefixes: ['/app/placement-officer/qa'] },
       { title: 'AI Insights', href: '/app/placement-officer/ai-insights', icon: Sparkles },
       { title: 'Analytics', href: '/app/placement-officer/analytics', icon: BarChart3 },
       { title: 'Notifications', href: '/app/placement-officer/notifications', icon: Bell },
@@ -129,7 +139,7 @@ export function Sidebar({ open, onClose }: { open?: boolean; onClose?: () => voi
   }, [query, navItems]);
 
   const panel = (
-    <div className="glass-panel flex h-full w-full flex-col rounded-lg p-3">
+    <div className="glass-thick flex h-full w-full flex-col rounded-lg p-3">
       <div className="flex items-center gap-2.5 px-2 pb-3 pt-1">
         <Link href="/" className="flex items-center" aria-label="Mentorly home">
           <span className="logo-pill flex items-center rounded-full px-3 py-1 shadow-sm">
@@ -151,14 +161,12 @@ export function Sidebar({ open, onClose }: { open?: boolean; onClose?: () => voi
       <div className="mb-4 flex items-center gap-2 rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2">
         <Search className="h-4 w-4 shrink-0 text-neutral-400" />
         <input
-          ref={searchRef}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search navigation"
           aria-label="Search navigation"
           className="w-full bg-transparent text-sm text-neutral-900 outline-none placeholder:text-neutral-400"
         />
-        <kbd className="rounded-md border border-neutral-200 bg-neutral-100 px-1.5 py-0.5 text-[10px] text-neutral-400">⌘K</kbd>
       </div>
 
       <div className="flex-1 overflow-auto">
@@ -178,6 +186,9 @@ export function Sidebar({ open, onClose }: { open?: boolean; onClose?: () => voi
               >
                 <item.icon className="h-4 w-4" />
                 {item.title}
+                {active && (
+                  <span aria-hidden="true" className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full bg-coral" />
+                )}
               </Link>
             );
           })}

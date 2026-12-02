@@ -135,7 +135,7 @@ export function RequestMentorshipDialog({
       aria-labelledby="request-mentorship-title"
     >
       <div aria-hidden="true" className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={handleBackdropClick} />
-      <div className="relative w-full max-w-md rounded-2xl border border-neutral-200 bg-white p-5 shadow-xl outline-none">
+      <div className="glass-thick relative w-full max-w-md rounded-2xl p-5 outline-none">
         {sent ? (
           <div>
             <div className="flex items-start gap-3">

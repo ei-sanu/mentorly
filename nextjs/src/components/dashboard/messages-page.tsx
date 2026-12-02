@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { ThemedRefreshButton } from '@/components/ui/themed-refresh-button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { MessageSquare, Send, RefreshCw, AlertCircle, Inbox, Loader2, Search, CalendarPlus } from 'lucide-react';
+import { MessageSquare, Send, AlertCircle, Inbox, Loader2, Search, CalendarPlus } from 'lucide-react';
 // NOTE (2026-11-20): Conversation and ChatMessage live in
 // src/services/api.ts, NOT src/types/index.ts — import them from here.
 import { messagingService, mentorshipService, mentorService, userService, type Conversation } from '@/services/api';
@@ -559,17 +560,10 @@ export function MessagesPage({ allowedRoles }: { allowedRoles: string[] }) {
         description="Your private conversations with mentors and mentees."
         icon={MessageSquare}
         actions={
-          <Button
-            variant="outline"
-            onClick={() => {
+          <ThemedRefreshButton onClick={() => {
               void loadConversations();
               if (active?.mentorshipId) void loadUpcomingSessions(active.mentorshipId);
-            }}
-            size="sm"
-            className="rounded-xl"
-          >
-            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
-          </Button>
+            }} refreshing={loadingConvos} />
         }
       />
 

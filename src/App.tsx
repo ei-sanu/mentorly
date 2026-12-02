@@ -25,6 +25,7 @@ const PageLoader = () => (
 // Public Pages
 const HomePage = lazy(() => import('@/pages/HomePage'));
 const LoginPage = lazy(() => import('@/pages/LoginPage'));
+const AuthContinuePage = lazy(() => import('@/pages/AuthContinuePage'));
 const OnboardingPage = lazy(() => import('@/pages/OnboardingPage'));
 const OnboardingReviewPage = lazy(() => import('@/pages/OnboardingReviewPage'));
 const OnboardingStatusPage = lazy(() => import('@/pages/OnboardingStatusPage'));
@@ -44,6 +45,19 @@ const StudentProfile = lazy(() => import('@/pages/StudentProfile'));
 const MyRequests = lazy(() => import('@/pages/MyRequests'));
 const StudentSettings = lazy(() => import('@/pages/StudentSettings'));
 const StudentNotifications = lazy(() => import('@/pages/StudentNotifications'));
+const StudentPlacements = lazy(() => import('@/pages/StudentPlacements'));
+const ProgrammesPage = lazy(() => import('@/pages/ProgrammesPage'));
+const ProgrammeDetailPage = lazy(() => import('@/pages/ProgrammeDetailPage'));
+const ProgrammeManagePage = lazy(() => import('@/pages/ProgrammeManagePage'));
+const TalksPage = lazy(() => import('@/pages/TalksPage'));
+const TalkDetailPage = lazy(() => import('@/pages/TalkDetailPage'));
+const TalkHostPage = lazy(() => import('@/pages/TalkHostPage'));
+const QaBoardPage = lazy(() => import('@/pages/QaBoardPage'));
+const QaAskPage = lazy(() => import('@/pages/QaAskPage'));
+const QaQuestionPage = lazy(() => import('@/pages/QaQuestionPage'));
+const QaMyPage = lazy(() => import('@/pages/QaMyPage'));
+const RoadmapPage = lazy(() => import('@/pages/RoadmapPage'));
+const PublicMentorProfile = lazy(() => import('@/pages/PublicMentorProfile'));
 
 // Mentor Pages
 const MentorDashboard = lazy(() => import('@/pages/MentorDashboard'));
@@ -139,11 +153,17 @@ export default function App() {
         {/* Public Routes */}
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/auth/continue" element={<AuthContinuePage />} />
         <Route path="/onboarding" element={<OnboardingPage />} />
         <Route path="/onboarding/review" element={<OnboardingReviewPage />} />
         <Route path="/onboarding/status" element={<OnboardingStatusPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
+        {/* Public mentor profile (Programme Slice 5, 2026-11-30):
+          the shareable no-login page — the component renders only
+          the backend's whitelist payload and shows the honest
+          not-public state when the mentor's visibility is off. */}
+        <Route path="/mentors/:mentorId" element={<PublicMentorProfile />} />
 
         {/* Protected / App Routes */}
         <Route path="/app" element={<AppLayout />}>
@@ -162,12 +182,31 @@ export default function App() {
           <Route path="student/requests" element={<MyRequests />} />
           <Route path="student/settings" element={<StudentSettings />} />
           <Route path="student/notifications" element={<StudentNotifications />} />
+          <Route path="student/placements" element={<StudentPlacements />} />
+          <Route path="student/programmes" element={<ProgrammesPage />} />
+          <Route path="student/programmes/:programmeId" element={<ProgrammeDetailPage />} />
+          <Route path="student/talks" element={<TalksPage />} />
+          <Route path="student/talks/:talkId" element={<TalkDetailPage />} />
+          <Route path="student/qa" element={<QaBoardPage />} />
+          <Route path="student/qa/ask" element={<QaAskPage />} />
+          <Route path="student/qa/mine" element={<QaMyPage />} />
+          <Route path="student/qa/:questionId" element={<QaQuestionPage />} />
+          <Route path="student/roadmap" element={<RoadmapPage />} />
 
           {/* Mentor Routes */}
           <Route path="mentor/dashboard" element={<MentorDashboard />} />
           <Route path="mentor/availability" element={<MentorAvailability />} />
           <Route path="mentor/capacity" element={<MentorCapacity />} />
           <Route path="mentor/mentees" element={<MyMentees />} />
+          <Route path="mentor/programmes" element={<ProgrammesPage />} />
+          <Route path="mentor/programmes/:programmeId" element={<ProgrammeDetailPage />} />
+          <Route path="mentor/talks" element={<TalksPage />} />
+          <Route path="mentor/talks/host" element={<TalkHostPage />} />
+          <Route path="mentor/talks/:talkId" element={<TalkDetailPage />} />
+          <Route path="mentor/qa" element={<QaBoardPage />} />
+          <Route path="mentor/qa/ask" element={<QaAskPage />} />
+          <Route path="mentor/qa/mine" element={<QaMyPage />} />
+          <Route path="mentor/qa/:questionId" element={<QaQuestionPage />} />
           {/* (2026-11-20, workspace slice Item 1) Mentor's own workspace
             page — the shared MentorshipWorkspace component, mentor side. */}
           <Route path="mentor/mentorships/:mentorshipId" element={<MentorMentorshipDetail />} />
@@ -183,6 +222,14 @@ export default function App() {
           <Route path="admin/analytics" element={<AdminAnalytics />} />
           <Route path="admin/audit-logs" element={<AdminAuditLogs />} />
           <Route path="admin/matching" element={<AdminMatching />} />
+          <Route path="admin/programmes" element={<ProgrammeManagePage />} />
+          <Route path="admin/talks" element={<TalksPage />} />
+          <Route path="admin/talks/host" element={<TalkHostPage />} />
+          <Route path="admin/talks/:talkId" element={<TalkDetailPage />} />
+          <Route path="admin/qa" element={<QaBoardPage />} />
+          <Route path="admin/qa/ask" element={<QaAskPage />} />
+          <Route path="admin/qa/mine" element={<QaMyPage />} />
+          <Route path="admin/qa/:questionId" element={<QaQuestionPage />} />
           <Route path="admin/matching/config" element={<AdminMatchingConfig />} />
           <Route path="admin/matching/overview" element={<AdminMatchingOverview />} />
           <Route path="admin/mentorships" element={<AdminMentorships />} />
@@ -225,6 +272,14 @@ export default function App() {
           <Route path="placement-officer/opportunities/applications" element={<PlacementOfficerOpportunitiesApplications />} />
           <Route path="placement-officer/opportunities/upcoming" element={<PlacementOfficerOpportunitiesUpcoming />} />
           <Route path="placement-officer/placements" element={<PlacementOfficerPlacements />} />
+          <Route path="placement-officer/programmes" element={<ProgrammeManagePage />} />
+          <Route path="placement-officer/talks" element={<TalksPage />} />
+          <Route path="placement-officer/talks/host" element={<TalkHostPage />} />
+          <Route path="placement-officer/talks/:talkId" element={<TalkDetailPage />} />
+          <Route path="placement-officer/qa" element={<QaBoardPage />} />
+          <Route path="placement-officer/qa/ask" element={<QaAskPage />} />
+          <Route path="placement-officer/qa/mine" element={<QaMyPage />} />
+          <Route path="placement-officer/qa/:questionId" element={<QaQuestionPage />} />
           <Route path="placement-officer/placements/applications" element={<PlacementOfficerPlacementsApplications />} />
           <Route path="placement-officer/placements/interviews" element={<PlacementOfficerPlacementsInterviews />} />
           <Route path="placement-officer/placements/outcomes" element={<PlacementOfficerPlacementsOutcomes />} />

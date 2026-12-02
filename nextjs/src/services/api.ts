@@ -143,8 +143,14 @@ async function apiFetchWithToken<T>(path: string, options: RequestInit, token: s
     throw new Error(toUserFriendlyErrorMessage(rawMessage, response.status));
   }
 
-  // Handle standard response wrapper { success: true, data: T }
-  return (json.data ?? json) as T;
+  // Handle standard response wrapper { success: true, data: T }.
+  // `data` may legitimately be null (e.g. "no roadmap yet", "no
+  // brief yet") and must resolve to null — test for the key's
+  // presence, NOT `??`: `null ?? json` handed the caller the whole
+  // envelope, and pages trusting the typed shape then crashed on
+  // its missing fields ("roadmap.items is not iterable",
+  // 2026-11-30). Payloads with no wrapper keep passing through.
+  return (json && typeof json === 'object' && 'data' in json ? json.data : json) as T;
 }
 
 // ─────────────────────────────────────────────────
@@ -434,6 +440,36 @@ export const requestService = {
 };
 
 // ─────────────────────────────────────────────────
+// MENTORSHIP FEEDBACK (Programme Slice 2, 2026-11-30)
+// ─────────────────────────────────────────────────
+// The frontend shape of backend/src/feedback/feedback.service.ts
+// getFeedback(): each row carries the populated submitter under
+// `submitter` (with its backend `id`); `submitterId` may still be the
+// raw populated user object, so consumers should prefer
+// `submitter.id`. Optional scores are role-specific in the real
+// CreateFeedbackDto: students may send usefulness + learningOutcome,
+// mentors may send preparedness + progressScore + engagement. Every
+// score is an integer 1–5 when present; rating is required, 1–5.
+export interface MentorshipFeedback {
+  id: string;
+  mentorshipId: string;
+  submitterId?: string | { id?: string; _id?: string };
+  submitter?: {
+    id?: string;
+    firstName?: string;
+    lastName?: string;
+  } | null;
+  rating: number;
+  comments?: string;
+  usefulness?: number;
+  learningOutcome?: string;
+  preparedness?: number;
+  progressScore?: number;
+  engagement?: number;
+  createdAt?: string;
+}
+
+// ─────────────────────────────────────────────────
 // MENTORSHIP SERVICE
 // ─────────────────────────────────────────────────
 export const mentorshipService = {
@@ -514,6 +550,67 @@ export const mentorshipService = {
 
   getGoals: async (mentorshipId: string): Promise<Goal[]> => {
     return apiFetch<Goal[]>(`/mentorships/${mentorshipId}/goals`);
+  },
+
+  // ── Goals (Programme Slice 2, 2026-11-30) ─────────────────────────
+  // The workspace Goals tab finally calls these: the backend has
+  // served goals CRUD all along (POST /mentorships/:id/goals with
+  // CreateGoalDto — title, description AND targetDate all required;
+  // PATCH /goals/:id; DELETE /goals/:id). Updates from the UI send
+  // only { progress } or { status } — the same two fields the chat
+  // action layer uses; the service stamps completedAt + progress 100
+  // itself when status becomes COMPLETED.
+  createGoal: async (
+    mentorshipId: string,
+    dto: { title: string; description: string; targetDate: string }
+  ): Promise<Goal> => {
+    return apiFetch<Goal>(`/mentorships/${mentorshipId}/goals`, {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
+  },
+
+  updateGoal: async (
+    goalId: string,
+    patch: { progress?: number; status?: string }
+  ): Promise<Goal> => {
+    return apiFetch<Goal>(`/goals/${goalId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    });
+  },
+
+  deleteGoal: async (goalId: string): Promise<void> => {
+    await apiFetch(`/goals/${goalId}`, { method: 'DELETE' });
+  },
+
+  // ── Feedback (Programme Slice 2, 2026-11-30) ──────────────────────
+  // GET /mentorships/:id/feedback lists BOTH participants' feedback
+  // for the mentorship (participant-scoped in the service). POST
+  // creates the caller's own — the backend refuses a second
+  // submission per participant ("Feedback has already been submitted
+  // for this mentorship."), and the workspace UI hides the form once
+  // the caller's feedback exists in the list.
+  getFeedback: async (mentorshipId: string): Promise<MentorshipFeedback[]> => {
+    return apiFetch<MentorshipFeedback[]>(`/mentorships/${mentorshipId}/feedback`);
+  },
+
+  createFeedback: async (
+    mentorshipId: string,
+    dto: {
+      rating: number;
+      comments?: string;
+      usefulness?: number;
+      learningOutcome?: string;
+      preparedness?: number;
+      progressScore?: number;
+      engagement?: number;
+    }
+  ): Promise<MentorshipFeedback> => {
+    return apiFetch<MentorshipFeedback>(`/mentorships/${mentorshipId}/feedback`, {
+      method: 'POST',
+      body: JSON.stringify(dto),
+    });
   },
 
   updateStatus: async (id: string, status: string): Promise<Mentorship> => {
@@ -786,7 +883,93 @@ export const adminService = {
     role: string;
     status: string;
   }[]> => {
-    return apiFetch('/admin/users');
+    // (2026-12-01) GET /admin/users now returns a paginated envelope
+    // ({ items, total, page, limit, totalPages }) from
+    // adminUsersService.listUsers. Unwrap it so the existing list
+    // views keep receiving the plain array they map over.
+    const data: any = await apiFetch('/admin/users?limit=100');
+    return Array.isArray(data) ? data : (data?.items ?? []);
+  },
+
+  // ── Admin user management (2026-12-01) ──────────────────────
+  // Backed by the ADMIN-only /admin/users/* routes
+  // (adminUsersService). Every action is a server write; callers
+  // re-read the list from the server afterwards — nothing here is
+  // local-only state.
+  listUsers: async (
+    params: {
+      q?: string;
+      role?: string;
+      onboardingStatus?: string;
+      banned?: string;
+      page?: number;
+      limit?: number;
+    } = {},
+  ): Promise<{
+    items: {
+      id: string;
+      firstName: string;
+      lastName: string;
+      name: string;
+      email: string;
+      role: string;
+      status: string;
+      onboardingStatus: string;
+      verificationStatus: string;
+      banned: boolean;
+      banReason: string | null;
+      bannedAt: string | null;
+      phone: string | null;
+      createdAt: string;
+      updatedAt: string;
+    }[];
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  }> => {
+    const qs = new URLSearchParams();
+    if (params.q) qs.set('q', params.q);
+    if (params.role) qs.set('role', params.role);
+    if (params.onboardingStatus) qs.set('onboardingStatus', params.onboardingStatus);
+    if (params.banned) qs.set('banned', params.banned);
+    if (params.page) qs.set('page', String(params.page));
+    if (params.limit) qs.set('limit', String(params.limit));
+    const suffix = qs.toString();
+    return apiFetch(`/admin/users${suffix ? `?${suffix}` : ''}`);
+  },
+
+  getUserDetail: async (id: string): Promise<any> => {
+    return apiFetch(`/admin/users/${id}`);
+  },
+
+  updateUser: async (id: string, body: Record<string, any>): Promise<any> => {
+    return apiFetch(`/admin/users/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  },
+
+  changeUserRole: async (id: string, role: string): Promise<any> => {
+    return apiFetch(`/admin/users/${id}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    });
+  },
+
+  banUser: async (id: string, reason?: string): Promise<any> => {
+    return apiFetch(`/admin/users/${id}/ban`, {
+      method: 'POST',
+      body: JSON.stringify(reason ? { reason } : {}),
+    });
+  },
+
+  unbanUser: async (id: string): Promise<any> => {
+    return apiFetch(`/admin/users/${id}/unban`, { method: 'POST' });
+  },
+
+  deleteUser: async (id: string): Promise<any> => {
+    return apiFetch(`/admin/users/${id}`, { method: 'DELETE' });
   },
 
   getPendingVerifications: async (): Promise<{
@@ -829,6 +1012,17 @@ export const adminService = {
     return apiFetch('/admin/matching/config', {
       method: 'PATCH',
       body: JSON.stringify(weights),
+    });
+  },
+
+  // Mentorly AI typing speed (2026-12-02): words per minute for the
+  // word-by-word answer reveal. Admin-only write; the value is
+  // validated + persisted by the backend (SystemConfig) and rides
+  // back to every client on GET /chatbot/status.
+  updateTypingSpeed: async (typingSpeedWpm: number): Promise<any> => {
+    return apiFetch('/admin/chatbot/typing-speed', {
+      method: 'PATCH',
+      body: JSON.stringify({ typingSpeedWpm }),
     });
   },
 
@@ -1057,6 +1251,539 @@ export const placementOfficerService = {
 };
 
 // ─────────────────────────────────────────────────
+// STUDENT PLACEMENTS SERVICE (Programme Slice 1, 2026-11-30)
+// The student side of the placement loop: the ACTIVE opportunities,
+// applying to one, and the student's own applications — the
+// endpoints in the backend's placement-student.routes.ts. The
+// applied state on the Placements page is driven by
+// getMyApplications (the server's own record), never by a
+// local-only flag.
+// ─────────────────────────────────────────────────
+export const studentPlacementsService = {
+  getOpportunities: async (): Promise<any> => {
+    return apiFetch('/students/me/opportunities');
+  },
+
+  getMyApplications: async (): Promise<any> => {
+    return apiFetch('/students/me/applications');
+  },
+
+  apply: async (opportunityId: string, notes?: string): Promise<any> => {
+    return apiFetch(`/students/me/opportunities/${opportunityId}/apply`, {
+      method: 'POST',
+      body: JSON.stringify(notes ? { notes } : {}),
+    });
+  },
+};
+
+// ─────────────────────────────────────────────────
+// PROGRAMMES SERVICE (Programme Slice 4, 2026-11-30)
+// Themed cohorts run by the placement cell / admins: browse and
+// detail for every signed-in role, join/leave for students and
+// mentors, and the organiser surface (create, edit, milestones,
+// member lists) — the endpoints in the backend's
+// programmes.routes.ts. The joined state on the programme pages
+// is driven by getMyProgrammes + the detail's viewerEnrolment
+// (the server's own record), never by a local-only flag.
+// ─────────────────────────────────────────────────
+export const programmesService = {
+  list: async (): Promise<any> => {
+    return apiFetch('/programmes');
+  },
+
+  get: async (id: string): Promise<any> => {
+    return apiFetch(`/programmes/${id}`);
+  },
+
+  getMyProgrammes: async (): Promise<any> => {
+    return apiFetch('/programmes/me');
+  },
+
+  getOrganised: async (): Promise<any> => {
+    return apiFetch('/programmes/organised');
+  },
+
+  create: async (body: any): Promise<any> => {
+    return apiFetch('/programmes', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  update: async (id: string, body: any): Promise<any> => {
+    return apiFetch(`/programmes/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  },
+
+  join: async (id: string): Promise<any> => {
+    return apiFetch(`/programmes/${id}/join`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  leave: async (id: string): Promise<any> => {
+    return apiFetch(`/programmes/${id}/leave`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  addMilestone: async (id: string, body: any): Promise<any> => {
+    return apiFetch(`/programmes/${id}/milestones`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  removeMilestone: async (id: string, milestoneId: string): Promise<any> => {
+    return apiFetch(`/programmes/${id}/milestones/${milestoneId}`, {
+      method: 'DELETE',
+    });
+  },
+};
+
+// ─────────────────────────────────────────────────
+// TALKS SERVICE (Programme Slice 5, 2026-11-30)
+// Group sessions hosted by a mentor, a placement officer, or an
+// admin — browse + detail for every signed-in role, RSVP /
+// cancel-RSVP / my-talks for students, and the host surface
+// (create with a real pasted meeting link, hosted list, cancel)
+// — the endpoints in the backend's talks.routes.ts. Every RSVP
+// state on the talk pages comes from the reads' viewerRsvp (the
+// server's own record), never from a local flag.
+// ─────────────────────────────────────────────────
+export const talksService = {
+  list: async (): Promise<any> => {
+    return apiFetch('/talks');
+  },
+
+  get: async (id: string): Promise<any> => {
+    return apiFetch(`/talks/${id}`);
+  },
+
+  getMyTalks: async (): Promise<any> => {
+    return apiFetch('/talks/me');
+  },
+
+  getHosted: async (): Promise<any> => {
+    return apiFetch('/talks/hosted');
+  },
+
+  create: async (body: any): Promise<any> => {
+    return apiFetch('/talks', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  rsvp: async (id: string): Promise<any> => {
+    return apiFetch(`/talks/${id}/rsvp`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  cancelRsvp: async (id: string): Promise<any> => {
+    return apiFetch(`/talks/${id}/cancel-rsvp`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  cancel: async (id: string, reason?: string): Promise<any> => {
+    return apiFetch(`/talks/${id}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify(reason ? { reason } : {}),
+    });
+  },
+
+  // ── Live room (Live Talks Room, 2026-12-01) ──────────────────
+  // The room lifecycle + the REST reads around the socket: the
+  // host (or an admin) starts/ends the room, the stored
+  // conversation and the attendance read through the same
+  // host/admin/confirmed-attendee gate as the room itself, and
+  // the host can regenerate the AI summary after an unavailable
+  // end. Joining, presence, and sending are socket-only (see
+  // src/lib/talk-socket.ts) — there is no REST send to fall back
+  // to, by design.
+  startRoom: async (id: string): Promise<any> => {
+    return apiFetch(`/talks/${id}/room/start`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  endRoom: async (id: string): Promise<any> => {
+    return apiFetch(`/talks/${id}/room/end`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  regenerateSummary: async (id: string): Promise<any> => {
+    return apiFetch(`/talks/${id}/room/regenerate-summary`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  getMessages: async (id: string): Promise<any> => {
+    return apiFetch(`/talks/${id}/messages`);
+  },
+
+  getAttendance: async (id: string): Promise<any> => {
+    return apiFetch(`/talks/${id}/attendance`);
+  },
+};
+
+// ─────────────────────────────────────────────────
+// KUDOS SERVICE (Programme Slice 5, 2026-11-30)
+// A student's public thank-you on a mentor's profile — list for
+// any viewer (with the caller's viewerState), give (the backend
+// enforces a real mentorship + one kudos per mentorship),
+// delete-your-own, the mentor's received list, and the mentor's
+// hide/unhide moderation switch — the endpoints in the backend's
+// kudos.routes.ts.
+// ─────────────────────────────────────────────────
+export const kudosService = {
+  listForMentor: async (mentorId: string): Promise<any> => {
+    return apiFetch(`/mentors/${mentorId}/kudos`);
+  },
+
+  give: async (mentorId: string, text: string): Promise<any> => {
+    return apiFetch(`/mentors/${mentorId}/kudos`, {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    });
+  },
+
+  getMine: async (): Promise<any> => {
+    return apiFetch('/mentors/me/kudos');
+  },
+
+  remove: async (id: string): Promise<any> => {
+    return apiFetch(`/kudos/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  setHidden: async (id: string, hidden: boolean): Promise<any> => {
+    return apiFetch(`/kudos/${id}/hidden`, {
+      method: 'PATCH',
+      body: JSON.stringify({ hidden }),
+    });
+  },
+};
+
+// ─────────────────────────────────────────────────
+// Q&A BOARD SERVICE (Programme Slice 6, 2026-11-30)
+// The community question board — the endpoints in the backend's
+// qa.routes.ts. Reads carry authors as name + role only; the
+// question read carries the answers in the board's own order
+// (accepted first, then helpful count, then time) with each
+// answer's real helpfulCount and the viewer's own vote state
+// (viewerHasVoted) — the pages render exactly what the reads
+// report, never a local guess.
+// ─────────────────────────────────────────────────
+export const qaService = {
+  listQuestions: async (params?: {
+    search?: string;
+    tag?: string;
+    unanswered?: boolean;
+  }): Promise<any> => {
+    const query = new URLSearchParams();
+    if (params?.search) query.set('search', params.search);
+    if (params?.tag) query.set('tag', params.tag);
+    if (params?.unanswered) query.set('unanswered', 'true');
+    const qs = query.toString();
+    return apiFetch(`/qa/questions${qs ? `?${qs}` : ''}`);
+  },
+
+  getQuestion: async (id: string): Promise<any> => {
+    return apiFetch(`/qa/questions/${id}`);
+  },
+
+  createQuestion: async (body: any): Promise<any> => {
+    return apiFetch('/qa/questions', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  createAnswer: async (questionId: string, body: any): Promise<any> => {
+    return apiFetch(`/qa/questions/${questionId}/answers`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  acceptAnswer: async (questionId: string, answerId: string): Promise<any> => {
+    return apiFetch(`/qa/questions/${questionId}/answers/${answerId}/accept`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  unacceptAnswer: async (questionId: string, answerId: string): Promise<any> => {
+    return apiFetch(`/qa/questions/${questionId}/answers/${answerId}/unaccept`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  toggleHelpful: async (answerId: string): Promise<any> => {
+    return apiFetch(`/qa/answers/${answerId}/helpful`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  myQuestions: async (): Promise<any> => {
+    return apiFetch('/qa/questions/me');
+  },
+
+  myAnswers: async (): Promise<any> => {
+    return apiFetch('/qa/answers/me');
+  },
+
+  deleteQuestion: async (id: string): Promise<any> => {
+    return apiFetch(`/qa/questions/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  deleteAnswer: async (id: string): Promise<any> => {
+    return apiFetch(`/qa/answers/${id}`, {
+      method: 'DELETE',
+    });
+  },
+};
+
+// ─────────────────────────────────────────────────
+// PUBLIC PROFILES SERVICE (Programme Slice 5, 2026-11-30)
+// The shareable, no-login mentor profile — GET /public/mentors/:id
+// returns a strict whitelist payload (profile fields the mentor
+// already shows in-app + real aggregates + visible kudos), or
+// { id, isPublic: false } when the mentor's profile visibility
+// is off. Nothing private is ever in this payload.
+// ─────────────────────────────────────────────────
+export const publicProfilesService = {
+  getMentor: async (id: string): Promise<any> => {
+    return apiFetch(`/public/mentors/${id}`);
+  },
+};
+
+// ─────────────────────────────────────────────────
+// SESSION AI SERVICE (Programme Slice 7, 2026-11-30)
+// ─────────────────────────────────────────────────
+// Mentorly AI session briefs, post-session wrap-ups, and
+// mock-interview scorecards — the client for the backend
+// session-ai module. Everything is read back from the server
+// after every write; nothing here keeps a local copy. When the
+// AI engine is unavailable the backend answers with an honest
+// error message (and stores nothing), which callers surface
+// as-is — it reads as information, not a crash.
+export interface SessionBrief {
+  id: string;
+  sessionId: string;
+  mentorshipId: string;
+  mentorBrief: string;
+  studentBrief: string;
+  generatedBy: string;
+  generatedAt: string;
+}
+
+export interface SessionWrapUp {
+  id: string;
+  sessionId: string;
+  mentorshipId: string;
+  coveredText: string;
+  actionItemsText: string;
+  writtenBy: string;
+  summary: string | null;
+  proposedItems: Array<{ title: string; description: string }>;
+  summaryGeneratedAt: string | null;
+  confirmedAt: string | null;
+  confirmedBy: string | null;
+  confirmedGoalIds: string[];
+}
+
+export interface SessionScorecard {
+  id: string;
+  sessionId: string;
+  mentorshipId: string;
+  scoredBy: string;
+  isMockInterview: boolean;
+  communication: number;
+  problemSolving: number;
+  technicalDepth: number;
+  confidence: number;
+  comment: string | null;
+  sessionTitle?: string;
+  sessionStartTime?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ScorecardTrend {
+  scorecards: SessionScorecard[];
+  averages: {
+    communication: number;
+    problemSolving: number;
+    technicalDepth: number;
+    confidence: number;
+  } | null;
+  count: number;
+}
+
+export const sessionAiService = {
+  getBrief: async (sessionId: string): Promise<SessionBrief | null> => {
+    return apiFetch(`/sessions/${sessionId}/brief`);
+  },
+
+  generateBrief: async (sessionId: string): Promise<SessionBrief> => {
+    return apiFetch(`/sessions/${sessionId}/brief/generate`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  getWrapUp: async (sessionId: string): Promise<SessionWrapUp | null> => {
+    return apiFetch(`/sessions/${sessionId}/wrapup`);
+  },
+
+  saveWrapUp: async (
+    sessionId: string,
+    body: { covered: string; actionItems: string },
+  ): Promise<SessionWrapUp> => {
+    return apiFetch(`/sessions/${sessionId}/wrapup`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+  },
+
+  organiseWrapUp: async (sessionId: string): Promise<SessionWrapUp> => {
+    return apiFetch(`/sessions/${sessionId}/wrapup/organise`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  confirmWrapUp: async (
+    sessionId: string,
+    body: { targetDate: string },
+  ): Promise<SessionWrapUp> => {
+    return apiFetch(`/sessions/${sessionId}/wrapup/confirm`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  getScorecard: async (sessionId: string): Promise<SessionScorecard | null> => {
+    return apiFetch(`/sessions/${sessionId}/scorecard`);
+  },
+
+  saveScorecard: async (
+    sessionId: string,
+    body: {
+      communication: number;
+      problemSolving: number;
+      technicalDepth: number;
+      confidence: number;
+      comment?: string;
+    },
+  ): Promise<SessionScorecard> => {
+    return apiFetch(`/sessions/${sessionId}/scorecard`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    });
+  },
+
+  getMyScorecards: async (): Promise<ScorecardTrend> => {
+    return apiFetch('/scorecards/me');
+  },
+};
+
+// ─────────────────────────────────────────────────
+// SKILL ROADMAP SERVICE (Programme Slice 7, 2026-11-30)
+// ─────────────────────────────────────────────────
+// The student's personal skill roadmap — generated by Mentorly
+// AI from their real career record, stored server-side, and
+// re-read after every change (generate / mark done / convert).
+// A mentor's read-only view of a mentee's roadmap goes through
+// getMentorshipRoadmap; the backend enforces the ACTIVE
+// mentorship + mentor-only rule.
+export interface RoadmapItem {
+  itemId: string;
+  title: string;
+  why: string;
+  order: number;
+  done: boolean;
+  goalId: string | null;
+  mentorshipId: string | null;
+}
+
+export interface SkillRoadmap {
+  id: string;
+  studentUserId: string;
+  items: RoadmapItem[];
+  basedOn: {
+    currentSkills: string[];
+    targetRole: string;
+    targetIndustry: string;
+    careerGoals: string[];
+  };
+  generatedAt: string;
+}
+
+export const roadmapsService = {
+  getMyRoadmap: async (): Promise<SkillRoadmap | null> => {
+    return apiFetch('/students/me/roadmap');
+  },
+
+  generateMyRoadmap: async (): Promise<SkillRoadmap> => {
+    return apiFetch('/students/me/roadmap/generate', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  },
+
+  // Deletes the student's own roadmap outright (2026-12-02) —
+  // the backend resolves it from the caller's own profile and
+  // 404s when none exists. The page re-reads afterwards and
+  // lands on the honest no-roadmap state.
+  deleteMyRoadmap: async (): Promise<{ deleted: boolean }> => {
+    return apiFetch('/students/me/roadmap', {
+      method: 'DELETE',
+    });
+  },
+
+  setItemDone: async (itemId: string, done: boolean): Promise<SkillRoadmap> => {
+    return apiFetch(`/students/me/roadmap/items/${itemId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ done }),
+    });
+  },
+
+  convertItem: async (
+    itemId: string,
+    body: { mentorshipId: string; targetDate: string },
+  ): Promise<{ roadmap: SkillRoadmap; goal: any }> => {
+    return apiFetch(`/students/me/roadmap/items/${itemId}/convert`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
+
+  getMentorshipRoadmap: async (mentorshipId: string): Promise<SkillRoadmap | null> => {
+    return apiFetch(`/mentorships/${mentorshipId}/roadmap`);
+  },
+};
+
+// ─────────────────────────────────────────────────
 // CHATBOT SERVICE (2026-11-20, chatbot + RAG slice, frontend half)
 // ─────────────────────────────────────────────────
 // POST /chatbot/chat answers from the signed-in user's account data
@@ -1076,12 +1803,65 @@ export interface ChatbotChatResponse {
   reply: string;
   sources: ('account' | 'platform')[];
   aiAvailable: boolean;
+  // Present only when the message attempted a profile change
+  // (2026-11-30): the final outcome of the action. Streamed replies
+  // also deliver it as an `action` SSE event (see below).
+  action?: ChatbotAction;
 }
 
 export interface ChatbotStatusResponse {
   available: boolean;
   enabled: boolean;
   model: string;
+  // AI typing speed in words per minute (2026-12-02). Optional:
+  // a backend that has not been restarted since the deploy does
+  // not send it yet — clients fall back to the default speed.
+  typingSpeedWpm?: number;
+}
+
+// Profile actions (2026-11-30): when the user asks the chat to
+// change their own profile, the backend reports the action state.
+// 'applying' arrives as a stream event before the update runs (the
+// widget shows its "Updating your profile…" loader); the final
+// status — 'done', 'failed', or 'clarify' — arrives as a last
+// action event and again on the done line / JSON reply.
+//
+// Platform actions (2026-11-30, Slice 1) — calendar notes, mentor
+// leave, weekly availability — report through the same shape with
+// their own `type`, and their 'applying' events carry a `label`:
+// the loader text for that action ("Adding your calendar note…"),
+// which the widget shows instead of the profile-specific line.
+//
+// Slice 3 (2026-11-30) adds the officer/admin action types —
+// 'verification', 'matching', 'placement' — through the same shape.
+//
+// Programme Slice 4 (2026-11-30) adds 'programme' — the chatbot's
+// programme list/detail/join/leave actions report through the same
+// shape, with loader labels like "Joining the programme…".
+//
+// Programme Slice 5 (2026-11-30) adds 'talk' and 'kudos' — the
+// chatbot's talk RSVP actions ("Reserving your seat…") and the
+// kudos give report through the same shape.
+//
+// Programme Slice 6 (2026-11-30) adds 'qa' — the chatbot's board
+// posts, board lists, and the "Ask the alumni network" grounded
+// answers report through the same shape.
+//
+// Programme Slice 7 (2026-11-30) adds 'session_ai' and 'roadmap' —
+// the chatbot's session-brief / scorecard reads and its roadmap
+// reads + the mark-done write report through the same shape.
+export interface ChatbotActionChange {
+  field: string;
+  label: string;
+  value: string;
+}
+
+export interface ChatbotAction {
+  type: 'profile_update' | 'calendar_note' | 'leave' | 'availability' | 'session' | 'mentorship_request' | 'notification' | 'goal' | 'feedback' | 'verification' | 'matching' | 'placement' | 'programme' | 'talk' | 'kudos' | 'qa' | 'session_ai' | 'roadmap';
+  status: 'applying' | 'done' | 'failed' | 'clarify';
+  changes: ChatbotActionChange[];
+  /** Loader text for the 'applying' event; absent for profile actions. */
+  label?: string;
 }
 
 // Streaming reply (2026-11-21, chatbot access + lag slice, frontend
@@ -1097,8 +1877,14 @@ export interface ChatbotStatusResponse {
 // and the widget falls back to the non-streaming sendMessage path.
 // The token is resolved with the same getClerkToken() helper as
 // apiFetch, and errors go through the same user-friendly mapping.
+//
+// Profile actions (2026-11-30) add `data: {"action": {...}}` lines:
+// an "applying" event before the profile update runs, then the
+// final outcome event; the done line repeats the final action, and
+// it is also returned on the resolved ChatbotChatResponse.
 export interface ChatbotStreamCallbacks {
   onToken: (token: string) => void;
+  onAction?: (action: ChatbotAction) => void;
 }
 
 export const chatbotService = {
@@ -1171,6 +1957,9 @@ export const chatbotService = {
             const payload = line.slice('data:'.length).trim();
             if (payload && payload !== '[DONE]') {
               const event = JSON.parse(payload);
+              if (event.action && typeof event.action === 'object') {
+                callbacks.onAction?.(event.action as ChatbotAction);
+              }
               if (typeof event.token === 'string' && event.token.length > 0) {
                 callbacks.onToken(event.token);
               }
@@ -1179,6 +1968,10 @@ export const chatbotService = {
                   reply: typeof event.reply === 'string' ? event.reply : '',
                   sources: Array.isArray(event.sources) ? event.sources : [],
                   aiAvailable: event.aiAvailable !== false,
+                  action:
+                    event.action && typeof event.action === 'object'
+                      ? (event.action as ChatbotAction)
+                      : undefined,
                 };
               }
             }
